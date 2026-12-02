@@ -2,13 +2,16 @@ import "./app.css";
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Grid } from "../engine";
+import { fractional, parseOdds } from "./odds";
 import {
   DEFAULT_SETTINGS, acca, form, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
   type Acca, type Game, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
 const pct = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
-const odds2 = (o: number | null | undefined) => (o && Number.isFinite(o) ? o.toFixed(2) : "–");
+// Set by App on every render from the user's setting, so every price on screen uses the same format.
+let oddsFormat: "decimal" | "fractional" = "decimal";
+const odds2 = (o: number | null | undefined) => (o && Number.isFinite(o) ? (oddsFormat === "fractional" ? fractional(o) : o.toFixed(2)) : "–");
 const evText = (e: number | null) => (e === null ? "–" : `${e > 0 ? "+" : ""}${(e * 100).toFixed(1)}%`);
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -224,7 +227,7 @@ function AccaCard({ a, title, leagues }: { a: Acca | null; title: string; league
               </li>
             ))}
           </ul>
-          <p className="sum">Odds <strong>{a.odds.toFixed(2)}</strong> · model chance <strong>{pct(a.p)}</strong> · EV <strong className={a.ev > 0 ? "pos" : "neg"}>{evText(a.ev)}</strong>{a.stake > 0 ? <> · stake {(a.stake * 100).toFixed(1)}%</> : null}</p>
+          <p className="sum">Odds <strong>{odds2(a.odds)}</strong> · model chance <strong>{pct(a.p)}</strong> · EV <strong className={a.ev > 0 ? "pos" : "neg"}>{evText(a.ev)}</strong>{a.stake > 0 ? <> · stake {(a.stake * 100).toFixed(1)}%</> : null}</p>
         </>
       )}
     </section>
@@ -261,7 +264,7 @@ function WhatIf({ games, s }: { games: Game[]; s: Settings }) {
   const [home, setHome] = useState("");
   const [away, setAway] = useState("");
   const [o, setO] = useState({ h: "", d: "", a: "", over: "", under: "" });
-  const num = (v: string) => (Number(v) > 1 ? Number(v) : null);
+  const num = parseOdds;
   const odds = useMemo(() => ({ h: num(o.h), d: num(o.d), a: num(o.a), over: num(o.over), under: num(o.under) }), [o]);
   return (
     <div className="stack">
@@ -273,7 +276,7 @@ function WhatIf({ games, s }: { games: Game[]; s: Settings }) {
         <div className="odds">
           {(["h", "d", "a", "over", "under"] as const).map((k) => (
             <label key={k}>{{ h: "Home", d: "Draw", a: "Away", over: "Over 2.5", under: "Under 2.5" }[k]}
-              <input inputMode="decimal" placeholder="odds" value={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.value })} /></label>
+              <input placeholder={oddsFormat === "fractional" ? "5/2" : "3.50"} value={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.value })} /></label>
           ))}
         </div>
       </section>
@@ -322,7 +325,11 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
         {field("minProb", "Ignore chances below", 0.05, "Long shots the model can't price well. 0.2 = 20%.")}
         {field("accaMinOdds", "Acca: minimum odds per leg", 0.05, "Stops accas filling up with near-certainties that add nothing.")}
         {field("accaDays", "Acca: days ahead", 1, "Fixtures from today up to this many days ahead.")}
-        <button className="btn" onClick={() => setS(DEFAULT_SETTINGS)}>Reset to defaults</button>
+        <label className="setting"><span>Odds format</span>
+          <select value={s.oddsFormat} onChange={(e) => setS({ ...s, oddsFormat: e.target.value as Settings["oddsFormat"] })}>
+            <option value="decimal">Decimal (2.50)</option><option value="fractional">Fractional (6/4)</option>
+          </select></label>
+        <button className="btn" onClick={() => setS({ ...DEFAULT_SETTINGS, oddsFormat: s.oddsFormat })}>Reset to defaults</button>
       </section>
       <section className="card"><h2>Data</h2>
         <table className="t"><thead><tr><th className="l">League</th><th>Matches</th><th>Latest result</th><th>Fixtures</th></tr></thead>
@@ -349,6 +356,7 @@ function App() {
   const [all, setAll] = useState<Game[][] | null>(null);
   const [s, setS0] = useState<Settings>(loadSettings);
   const setS = (x: Settings) => { setS0(x); saveSettings(x); };
+  oddsFormat = s.oddsFormat;
   const parts = hash.split("/").filter(Boolean);
   const want = parts[0] === "m" ? parts[1] : league;
 
@@ -380,6 +388,9 @@ function App() {
         <a href="#/whatif" className={tab === "whatif" ? "on" : ""}>What-if</a>
         <a href="#/tables" className={tab === "tables" ? "on" : ""}>Tables</a>
         <a href="#/settings" className={tab === "settings" ? "on" : ""}>Settings</a>
+        <button className="fmt" aria-label={`Odds shown as ${s.oddsFormat}. Tap to switch.`} onClick={() => setS({ ...s, oddsFormat: s.oddsFormat === "decimal" ? "fractional" : "decimal" })}>
+          {s.oddsFormat === "decimal" ? "2.50" : "6/4"}
+        </button>
       </nav>
       <main>
         {err && <p className="card warn">{err}</p>}

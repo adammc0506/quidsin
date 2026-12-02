@@ -30,9 +30,9 @@ export async function loadGames(league: string): Promise<Game[]> {
 
 // ---------------- settings ----------------
 
-export type Settings = Options & { rho: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
+export type Settings = Options & { oddsFormat: "decimal" | "fractional"; rho: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULTS, rho: 0, kellyFraction: 0.25,
+  ...DEFAULTS, oddsFormat: "decimal", rho: 0, kellyFraction: 0.25,
   minEdge: 0.05, // flag value from 5% EV
   maxEdge: 0.3, // edges above 30% are almost always the model being wrong, not the bookmaker
   minProb: 0.2, // ignore long shots the model can't price well
