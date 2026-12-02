@@ -3,6 +3,7 @@
 
 export interface Env {
   PREDICT: D1Database;
+  ASSETS: Fetcher;
   REQUIRE_ACCESS: string;
 }
 
@@ -48,7 +49,13 @@ export default {
       if (url.pathname === "/api/status") return await status(env);
       const m = /^\/api\/matches\/([A-Z0-9]{1,5})$/.exec(url.pathname);
       if (m) return await matches(env, m[1]);
-      return json({ error: "Not found" }, 404);
+      if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { ...HEADERS, "content-type": "text/plain" } });
+      if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
+      // The app itself, with noindex added to every page.
+      const res = await env.ASSETS.fetch(req);
+      const out = new Response(res.body, res);
+      out.headers.set("x-robots-tag", "noindex, nofollow");
+      return out;
     } catch (e) {
       console.error(e);
       return json({ error: "Something went wrong" }, 500);

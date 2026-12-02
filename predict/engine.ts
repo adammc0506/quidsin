@@ -104,7 +104,7 @@ export function countLines(lambdaTotal: number, start: number, n = 5, max = 40) 
 
 // ---------------- Strengths and goal expectancy ----------------
 
-export type Match = { date: string; home: string; away: string; hg: number; ag: number };
+export type Match = { date: string; home: string; away: string; hg: number | null; ag: number | null };
 
 export type Options = {
   /** Half-life in days for exponential time decay. Infinity = all games weigh the same. */
@@ -121,32 +121,36 @@ export type Expectancy = {
   inputs: { homeAttack: number; homeDefence: number; awayAttack: number; awayDefence: number; leagueHomeGoals: number; leagueAwayGoals: number; homeGames: number; awayGames: number };
 };
 
+/** Any per-team count (goals, corners, cards) for each side of a match; null when not recorded. */
+export type Stat = (m: Match) => [number | null, number | null];
+const goals: Stat = (m) => [m.hg, m.ag];
+
 /**
  * Venue-specific model, as the workbook used, but with time decay and shrinkage instead of a fixed 30/70 blend.
  * Home team's home attack vs away team's away defence; away team's away attack vs home team's home defence.
- * Returns null when either team lacks enough venue games.
+ * Works for goals by default, or any count via `stat`. Returns null when either team lacks enough venue games.
  */
-export function expectancy(history: Match[], homeTeam: string, awayTeam: string, asOf: string, opt: Options = DEFAULTS): Expectancy | null {
+export function expectancy(history: Match[], homeTeam: string, awayTeam: string, asOf: string, opt: Options = DEFAULTS, stat: Stat = goals): Expectancy | null {
   const t0 = Date.parse(asOf);
   const w = (d: string) => {
     const age = (t0 - Date.parse(d)) / 86400000;
-    if (age < 0) return 0; // never use matches from the future
+    if (age <= 0) return 0; // never use the match itself or anything after it
     return Number.isFinite(opt.halfLifeDays) ? Math.pow(0.5, age / opt.halfLifeDays) : 1;
   };
-  let W = 0, HG = 0, AG = 0;
+  let W = 0, HG = 0, AG = 0, countH = 0, countA = 0;
   const hh = { w: 0, gf: 0, ga: 0 }; // home team at home
   const aa = { w: 0, gf: 0, ga: 0 }; // away team away
   for (const m of history) {
+    const [h, a] = stat(m);
+    if (h === null || a === null) continue;
     const x = w(m.date);
     if (!x) continue;
-    W += x; HG += x * m.hg; AG += x * m.ag;
-    if (m.home === homeTeam) { hh.w += x; hh.gf += x * m.hg; hh.ga += x * m.ag; }
-    if (m.away === awayTeam) { aa.w += x; aa.gf += x * m.ag; aa.ga += x * m.hg; }
+    W += x; HG += x * h; AG += x * a;
+    if (m.home === homeTeam) { hh.w += x; hh.gf += x * h; hh.ga += x * a; countH++; }
+    if (m.away === awayTeam) { aa.w += x; aa.gf += x * a; aa.ga += x * h; countA++; }
   }
   if (!W) return null;
-  const lh = HG / W, la = AG / W; // league average home and away goals per game
-  const countH = history.filter((m) => m.home === homeTeam && w(m.date) > 0).length;
-  const countA = history.filter((m) => m.away === awayTeam && w(m.date) > 0).length;
+  const lh = HG / W, la = AG / W; // league average home and away per game
   if (countH < opt.minGames || countA < opt.minGames || lh <= 0 || la <= 0) return null;
   // Shrink each rate towards the league average with `priorGames` pseudo-games, then turn into a ratio.
   const k = opt.priorGames;

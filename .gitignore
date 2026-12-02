@@ -26,3 +26,4 @@ dist-app
 dist-single
 .wrangler
 predict/load/out.sql
+predict/dist

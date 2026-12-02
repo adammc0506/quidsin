@@ -32,6 +32,8 @@ jobs:
           npm ci
           npx vitest run
           npx tsc -p worker/tsconfig.json
+          npx tsc -p predict/tsconfig.json
+          npx tsc -p predict/tsconfig.web.json
 
       - name: Check Cloudflare access
         if: env.CLOUDFLARE_API_TOKEN != ''
@@ -80,6 +82,18 @@ jobs:
             echo "### Live at https://tabandtally.co.uk" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning title=Custom domain not attached::$(sed 's/\x1b\[[0-9;]*m//g' domain.log | tail -c 1500 | tr '\n' ' ')"
+          fi
+
+      - name: Deploy Football Predict (private, behind Cloudflare Access)
+        if: env.CLOUDFLARE_API_TOKEN != '' && steps.deploy.outcome == 'success'
+        run: |
+          # Never fails the main build: Tab & Tally is already live by this point.
+          npx vite build -c predict/vite.config.ts
+          if npx wrangler d1 migrations apply predict --remote -c predict/wrangler.toml > pm.log 2>&1 \
+             && npx wrangler deploy -c predict/wrangler.toml --domain footballpredict.tabandtally.co.uk > pd.log 2>&1; then
+            echo "::notice title=Football Predict::deployed to footballpredict.tabandtally.co.uk"
+          else
+            echo "::warning title=Football Predict not deployed::$(cat pm.log pd.log 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | tail -c 1500 | tr '\n' ' ')"
           fi
 
       - name: Build web app for Android
