@@ -70,3 +70,17 @@ footer { margin-top: 24px; text-align: center; }
 .acca .sum { font-size: 0.92rem; }
 .pos { color: var(--home); } .neg { color: #f87171; }
 .fmt { margin-left: auto; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; white-space: nowrap; }
+.save { font: inherit; font-size: 0.8rem; font-weight: 700; min-width: 36px; min-height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: #1e3529; color: var(--ink); cursor: pointer; align-self: flex-start; }
+.save.on { background: var(--home); color: #06140c; border-color: var(--home); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg { display: flex; gap: 6px; }
+.seg button { font: inherit; font-weight: 600; flex: 1; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.seg button.on { background: #1e3529; color: var(--ink); }
+.pick-head, .pick-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pick-foot label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.88rem; }
+.pick-foot input { width: 70px; min-height: 36px; text-align: center; }
+.badge { font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #1e3529; color: var(--muted); }
+.badge.won { background: var(--home); color: #06140c; } .badge.lost { background: #f87171; color: #1a0505; } .badge.missing { background: var(--val); color: #1a1400; }
+.st { font-size: 0.72rem; font-weight: 700; color: var(--muted); } .st.won { color: var(--home); } .st.lost { color: #f87171; } .st.missing { color: var(--val); }
+.pick.won { border-color: var(--home); } .pick.lost { border-color: #7f1d1d; }
+.link-btn { font: inherit; font-size: 0.85rem; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; min-height: 36px; }

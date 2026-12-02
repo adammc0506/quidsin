@@ -7,7 +7,7 @@ export interface Env {
   REQUIRE_ACCESS: string;
 }
 
-const HEADERS = { "x-robots-tag": "noindex, nofollow", "cache-control": "private, max-age=300" };
+const HEADERS = { "x-robots-tag": "noindex, nofollow", "cache-control": "private, max-age=60" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...HEADERS, "content-type": "application/json; charset=utf-8" } });
 
 async function leagues(env: Env) {

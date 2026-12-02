@@ -16,7 +16,18 @@ async function get<T>(path: string): Promise<T> {
 }
 export const loadLeagues = () => get<League[]>("/api/leagues");
 export const loadStatus = () => get<{ loads: { at: string; note: string }[]; unmapped: { country: string; name: string; league: string; firstSeen: string }[] }>("/api/status");
-export async function loadGames(league: string): Promise<Game[]> {
+const gameCache = new Map<string, Promise<Game[]>>();
+/** Cached per page visit, so switching tabs doesn't fetch the same league twice. */
+export function loadGames(league: string): Promise<Game[]> {
+  let p = gameCache.get(league);
+  if (!p) {
+    p = fetchGames(league);
+    gameCache.set(league, p);
+    p.catch(() => gameCache.delete(league));
+  }
+  return p;
+}
+async function fetchGames(league: string): Promise<Game[]> {
   const rows = await get<(string | number | null)[][]>(`/api/matches/${league}`);
   return rows.map((r) => ({
     league, date: r[0] as string, home: r[1] as string, away: r[2] as string,
@@ -182,4 +193,51 @@ export function acca(pool: Leg[], n: number, mode: "likely" | "value", s: Settin
   const b = odds - 1;
   const stake = Math.max(0, ((b * p - (1 - p)) / b) * s.kellyFraction);
   return { legs: chosen, odds, p, ev: p * odds - 1, stake };
+}
+
+// ---------------- saved picks (kept on this phone only) ----------------
+
+export type PickLeg = { league: string; date: string; home: string; away: string; label: string; odds: number; p: number };
+export type Pick = { id: string; savedAt: string; stake: number; legs: PickLeg[] };
+export type LegStatus = "won" | "lost" | "pending" | "missing";
+
+const PICKS = "fp:picks";
+export function loadPicks(): Pick[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICKS) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+export function savePicks(list: Pick[]) {
+  try {
+    localStorage.setItem(PICKS, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const legKey = (l: { league: string; date: string; home: string; away: string; label: string }) => `${l.league}|${l.date}|${l.home}|${l.away}|${l.label}`;
+export const pickKey = (p: Pick) => p.legs.map(legKey).sort().join("+");
+
+/** Grades one leg against the stored results. "missing": two days past and no result (postponed or renamed). */
+export function gradeLeg(leg: PickLeg, games: Game[] | undefined, today = new Date().toISOString().slice(0, 10)): LegStatus {
+  const g = games?.find((x) => x.date === leg.date && x.home === leg.home && x.away === leg.away);
+  if (!g || g.hg === null || g.ag === null) {
+    const late = new Date(Date.parse(leg.date) + 2 * 86400000).toISOString().slice(0, 10);
+    return today > late ? "missing" : "pending";
+  }
+  const h = g.hg, a = g.ag;
+  const won = { Home: h > a, Draw: h === a, Away: h < a, "Over 2.5": h + a > 2.5, "Under 2.5": h + a < 2.5 }[leg.label as "Home"];
+  return won === undefined ? "pending" : won ? "won" : "lost";
+}
+
+/** A single wins if its leg wins; an acca needs every leg. */
+export function gradePick(p: Pick, games: Map<string, Game[]>, today?: string) {
+  const legs = p.legs.map((l) => gradeLeg(l, games.get(l.league), today));
+  const status: LegStatus = legs.includes("lost") ? "lost" : legs.every((x) => x === "won") ? "won" : legs.includes("missing") ? "missing" : "pending";
+  const odds = p.legs.reduce((x, l) => x * l.odds, 1);
+  const profit = status === "won" ? p.stake * (odds - 1) : status === "lost" ? -p.stake : 0;
+  return { legs, status, odds, profit };
 }

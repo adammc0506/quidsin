@@ -1,11 +1,11 @@
 import "./app.css";
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import { createContext, StrictMode, useContext, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Grid } from "../engine";
 import { fractional, parseOdds } from "./odds";
 import {
-  DEFAULT_SETTINGS, acca, form, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
-  type Acca, type Game, type League, type Prediction, type Price, type Settings,
+  DEFAULT_SETTINGS, acca, form, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  type Acca, type Game, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
 const pct = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
@@ -28,6 +28,36 @@ function useHash() {
 const matchLink = (g: { league: string; date: string; home: string; away: string }) =>
   `#/m/${g.league}/${g.date}/${encodeURIComponent(g.home)}/${encodeURIComponent(g.away)}`;
 
+// ---------------- saved picks ----------------
+
+type PicksApi = { picks: Pick[]; toggle: (legs: PickLeg[]) => void; has: (legs: PickLeg[]) => boolean; update: (id: string, change: Partial<Pick> | null) => void };
+const PicksCtx = createContext<PicksApi>({ picks: [], toggle: () => {}, has: () => false, update: () => {} });
+function usePicksState(): PicksApi {
+  const [picks, setPicks] = useState<Pick[]>(loadPicks);
+  const set = (list: Pick[]) => { setPicks(list); savePicks(list); };
+  const keyOf = (legs: PickLeg[]) => legs.map(legKey).sort().join("+");
+  return {
+    picks,
+    has: (legs) => picks.some((p) => pickKey(p) === keyOf(legs)),
+    toggle: (legs) => {
+      const k = keyOf(legs);
+      if (picks.some((p) => pickKey(p) === k)) set(picks.filter((p) => pickKey(p) !== k));
+      else set([{ id: crypto.randomUUID(), savedAt: new Date().toISOString(), stake: 1, legs }, ...picks]);
+    },
+    update: (id, change) => set(change === null ? picks.filter((p) => p.id !== id) : picks.map((p) => (p.id === id ? { ...p, ...change } : p))),
+  };
+}
+function SaveBtn({ legs, label = "Save" }: { legs: PickLeg[]; label?: string }) {
+  const { has, toggle } = useContext(PicksCtx);
+  const on = has(legs);
+  return (
+    <button className={`save${on ? " on" : ""}`} aria-pressed={on} aria-label={on ? "Remove from my picks" : "Save to my picks"} onClick={(e) => { e.preventDefault(); toggle(legs); }}>
+      {on ? "Saved" : label}
+    </button>
+  );
+}
+type Fixture = { league: string; date: string; home: string; away: string };
+
 // ---------------- shared pieces ----------------
 
 function Bars({ m }: { m: { home: number; draw: number; away: number } }) {
@@ -40,15 +70,16 @@ function Bars({ m }: { m: { home: number; draw: number; away: number } }) {
   );
 }
 
-function PriceTable({ rows, s }: { rows: Price[]; s: Settings }) {
+function PriceTable({ rows, s, fixture }: { rows: Price[]; s: Settings; fixture?: Fixture }) {
   return (
     <table className="t">
-      <thead><tr><th>Market</th><th>Model</th><th>Fair</th><th>Odds</th><th>EV</th><th>Stake</th></tr></thead>
+      <thead><tr><th>Market</th><th>Model</th><th>Fair</th><th>Odds</th><th>EV</th><th>Stake</th>{fixture && <th><span className="sr">Save</span></th>}</tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.label} className={isValue(r, s) ? "value" : ""}>
             <th scope="row">{r.label}</th><td>{pct(r.p)}</td><td>{odds2(r.fair)}</td><td>{odds2(r.odds)}</td>
             <td>{evText(r.ev)}</td><td>{r.stake ? `${(r.stake * 100).toFixed(1)}%` : "–"}</td>
+            {fixture && <td>{r.odds ? <SaveBtn legs={[{ ...fixture, label: r.label, odds: r.odds, p: r.p }]} label="+" /> : null}</td>}
           </tr>
         ))}
       </tbody>
@@ -145,7 +176,7 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
   );
 }
 
-function MatchView({ games, home, away, date, s, odds }: { games: Game[]; home: string; away: string; date: string; s: Settings; odds?: Parameters<typeof predict>[5] }) {
+function MatchView({ games, home, away, date, s, odds, fixture }: { games: Game[]; home: string; away: string; date: string; s: Settings; odds?: Parameters<typeof predict>[5]; fixture?: Fixture }) {
   const p: Prediction | null = useMemo(() => predict(games, home, away, date, s, odds), [games, home, away, date, s, odds]);
   const f = useMemo(() => form(games, home, away, date), [games, home, away, date]);
   if (!p) return <p className="card">Not enough venue games for one of these teams yet (needs {s.minGames}).</p>;
@@ -157,7 +188,7 @@ function MatchView({ games, home, away, date, s, odds }: { games: Game[]; home: 
         <Bars m={m} />
         <p className="muted small">Expected goals {e.lambdaHome.toFixed(2)} – {e.lambdaAway.toFixed(2)}. Most likely scores: {m.topScores.map((x) => `${x.home}-${x.away} (${pct(x.p)})`).join(", ")}.</p>
       </section>
-      <section className="card"><h2>Prices and value</h2><PriceTable rows={p.prices} s={s} />
+      <section className="card"><h2>Prices and value</h2><PriceTable rows={p.prices} s={s} fixture={fixture} />
         <p className="muted small">Bookmaker margin: 1X2 {p.overround1x2 === null ? "–" : pct(p.overround1x2)}, O/U {p.overroundOU === null ? "–" : pct(p.overroundOU)}. Stake is {s.kellyFraction * 100}% Kelly, as a share of your bank.</p>
       </section>
       <section className="card"><h2>Score probabilities</h2><Heatmap grid={p.grid} /></section>
@@ -227,6 +258,7 @@ function AccaCard({ a, title, leagues }: { a: Acca | null; title: string; league
               </li>
             ))}
           </ul>
+          <SaveBtn legs={a.legs.map((l) => ({ league: l.league, date: l.game.date, home: l.game.home, away: l.game.away, label: l.label, odds: l.odds, p: l.p }))} label="Save acca" />
           <p className="sum">Odds <strong>{odds2(a.odds)}</strong> · model chance <strong>{pct(a.p)}</strong> · EV <strong className={a.ev > 0 ? "pos" : "neg"}>{evText(a.ev)}</strong>{a.stake > 0 ? <> · stake {(a.stake * 100).toFixed(1)}%</> : null}</p>
         </>
       )}
@@ -255,6 +287,60 @@ function Accas({ all, leagues, s }: { all: Game[][] | null; leagues: League[]; s
       <AccaCard a={acca(scoped, size, "value", s)} title={`${size}-fold value acca`} leagues={leagues} />
       <AccaCard a={acca(scoped, size, "likely", s)} title={`${size}-fold most likely`} leagues={leagues} />
       <p className="muted small">Each leg's bookmaker margin multiplies in an acca, so a "most likely" acca usually has negative EV. The value acca only uses legs the model rates as value, and is still a long shot.</p>
+    </div>
+  );
+}
+
+const STATUS = { won: "Won", lost: "Lost", pending: "Waiting", missing: "No result" } as const;
+function Picks({ leagues }: { leagues: League[] }) {
+  const { picks, update } = useContext(PicksCtx);
+  const [games, setGames] = useState(new Map<string, Game[]>());
+  const [view, setView] = useState<"open" | "settled">("open");
+  const codes = useMemo(() => [...new Set(picks.flatMap((p) => p.legs.map((l) => l.league)))], [picks]);
+  useEffect(() => {
+    Promise.all(codes.map((c) => loadGames(c).then((g) => [c, g] as const).catch(() => [c, [] as Game[]] as const))).then((r) => setGames(new Map(r)));
+  }, [codes]);
+  const graded = picks.map((p) => ({ p, g: gradePick(p, games) }));
+  const settled = graded.filter((x) => x.g.status === "won" || x.g.status === "lost");
+  const staked = settled.reduce((t, x) => t + x.p.stake, 0);
+  const profit = settled.reduce((t, x) => t + x.g.profit, 0);
+  const name = (c: string) => leagues.find((l) => l.code === c)?.name ?? c;
+  const shown = graded.filter((x) => (view === "settled") === (x.g.status === "won" || x.g.status === "lost"));
+  if (!picks.length) return <p className="card muted">No saved picks yet. Tap + next to a price in a match, or Save acca on the Accas tab.</p>;
+  return (
+    <div className="stack">
+      <section className="card">
+        <p className="sum">Settled {settled.length} · won {settled.filter((x) => x.g.status === "won").length} · profit <strong className={profit >= 0 ? "pos" : "neg"}>{profit >= 0 ? "+" : ""}{profit.toFixed(2)}</strong> units{staked ? <> · return {((profit / staked) * 100).toFixed(1)}%</> : null}</p>
+        <p className="muted small">Saved on this phone only. Results update after each data load.</p>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={view === "open"} className={view === "open" ? "on" : ""} onClick={() => setView("open")}>Open ({graded.length - settled.length})</button>
+          <button role="tab" aria-selected={view === "settled"} className={view === "settled" ? "on" : ""} onClick={() => setView("settled")}>Settled ({settled.length})</button>
+        </div>
+      </section>
+      {shown.map(({ p, g }) => (
+        <section className={`card pick ${g.status}`} key={p.id}>
+          <div className="pick-head">
+            <strong>{p.legs.length === 1 ? "Single" : `${p.legs.length}-fold acca`}</strong>
+            <span className={`badge ${g.status}`}>{STATUS[g.status]}</span>
+          </div>
+          <ul className="legs">
+            {p.legs.map((l, i) => (
+              <li key={legKey(l)}>
+                <a href={matchLink(l)}>
+                  <span className="sel">{l.label === "Home" ? l.home : l.label === "Away" ? l.away : l.label}</span>
+                  <span className="muted small">{l.home} v {l.away} · {name(l.league)} · {day(l.date)}</span>
+                </a>
+                <span className="lo">{odds2(l.odds)}<small className={`st ${g.legs[i]}`}>{STATUS[g.legs[i]]}</small></span>
+              </li>
+            ))}
+          </ul>
+          <div className="pick-foot">
+            <label>Stake <input inputMode="decimal" value={p.stake} onChange={(e) => update(p.id, { stake: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <span>Odds <strong>{odds2(g.odds)}</strong>{g.status !== "pending" && g.status !== "missing" ? <> · <strong className={g.profit >= 0 ? "pos" : "neg"}>{g.profit >= 0 ? "+" : ""}{g.profit.toFixed(2)}</strong></> : null}</span>
+            <button className="link-btn" onClick={() => update(p.id, null)}>Delete</button>
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -355,6 +441,7 @@ function App() {
   const [err, setErr] = useState("");
   const [all, setAll] = useState<Game[][] | null>(null);
   const [s, setS0] = useState<Settings>(loadSettings);
+  const picksApi = usePicksState();
   const setS = (x: Settings) => { setS0(x); saveSettings(x); };
   oddsFormat = s.oddsFormat;
   const parts = hash.split("/").filter(Boolean);
@@ -375,6 +462,7 @@ function App() {
   const tab = parts[0] ?? "";
   const lg = leagues.find((l) => l.code === want);
   return (
+    <PicksCtx.Provider value={picksApi}>
     <div className="shell">
       <header className="top">
         <a href="#/" className="brand">Football Predict</a>
@@ -385,6 +473,7 @@ function App() {
       <nav className="tabs">
         <a href="#/" className={tab === "" || tab === "m" ? "on" : ""}>Fixtures</a>
         <a href="#/accas" className={tab === "accas" ? "on" : ""}>Accas</a>
+        <a href="#/picks" className={tab === "picks" ? "on" : ""}>My picks{picksApi.picks.length ? ` (${picksApi.picks.length})` : ""}</a>
         <a href="#/whatif" className={tab === "whatif" ? "on" : ""}>What-if</a>
         <a href="#/tables" className={tab === "tables" ? "on" : ""}>Tables</a>
         <a href="#/settings" className={tab === "settings" ? "on" : ""}>Settings</a>
@@ -396,6 +485,7 @@ function App() {
         {err && <p className="card warn">{err}</p>}
         {tab === "settings" ? <Status s={s} setS={setS} leagues={leagues} />
           : tab === "accas" ? <Accas all={all} leagues={leagues} s={s} />
+          : tab === "picks" ? <Picks leagues={leagues} />
           : !games ? <p className="muted pad">Loading {lg ? lg.name : want}…</p>
           : tab === "m" ? (
             <>
@@ -404,6 +494,7 @@ function App() {
               {(() => {
                 const g = games.find((x) => x.date === parts[2] && x.home === decodeURIComponent(parts[3]) && x.away === decodeURIComponent(parts[4]));
                 return <MatchView games={games} home={decodeURIComponent(parts[3])} away={decodeURIComponent(parts[4])} date={parts[2]} s={s}
+                  fixture={g && g.hg === null ? { league: want, date: g.date, home: g.home, away: g.away } : undefined}
                   odds={g ? { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder } : undefined} />;
               })()}
             </>
@@ -414,6 +505,7 @@ function App() {
       </main>
       <footer className="muted small">For your own analysis. Probabilities, not certainties. Only bet what you can afford to lose; help at begambleaware.org.</footer>
     </div>
+    </PicksCtx.Provider>
   );
 }
 
