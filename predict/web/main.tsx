@@ -3,8 +3,8 @@ import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Grid } from "../engine";
 import {
-  DEFAULT_SETTINGS, form, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
-  type Game, type League, type Prediction, type Price, type Settings,
+  DEFAULT_SETTINGS, acca, form, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  type Acca, type Game, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
 const pct = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
@@ -43,7 +43,7 @@ function PriceTable({ rows, s }: { rows: Price[]; s: Settings }) {
       <thead><tr><th>Market</th><th>Model</th><th>Fair</th><th>Odds</th><th>EV</th><th>Stake</th></tr></thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.label} className={r.ev !== null && r.ev >= s.minEdge ? "value" : ""}>
+          <tr key={r.label} className={isValue(r, s) ? "value" : ""}>
             <th scope="row">{r.label}</th><td>{pct(r.p)}</td><td>{odds2(r.fair)}</td><td>{odds2(r.odds)}</td>
             <td>{evText(r.ev)}</td><td>{r.stake ? `${(r.stake * 100).toFixed(1)}%` : "–"}</td>
           </tr>
@@ -109,7 +109,11 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
   let last = "";
   return (
     <>
-      <label className="toggle"><input type="checkbox" checked={valueOnly} onChange={(e) => setValueOnly(e.target.checked)} /> Only show value</label>
+      <label className="toggle">
+        <input type="checkbox" checked={valueOnly} onChange={(e) => setValueOnly(e.target.checked)} />
+        Only fixtures with value ({rows.filter((r) => r.p && r.p.value.length).length} of {rows.length})
+      </label>
+      {valueOnly && !shown.length && <p className="card muted">No value bets in these fixtures at your current settings.</p>}
       <ul className="fixtures">
         {shown.map(({ g, p }) => {
           const head = g.date !== last ? <li className="day" key={"d" + g.date}>{day(g.date)}</li> : null;
@@ -202,6 +206,56 @@ function MatchView({ games, home, away, date, s, odds }: { games: Game[]; home: 
   );
 }
 
+function AccaCard({ a, title, leagues }: { a: Acca | null; title: string; leagues: League[] }) {
+  const name = (c: string) => leagues.find((l) => l.code === c)?.name ?? c;
+  return (
+    <section className="card acca">
+      <h2>{title}</h2>
+      {!a ? <p className="muted small">Not enough suitable selections in this window.</p> : (
+        <>
+          <ul className="legs">
+            {a.legs.map((l) => (
+              <li key={l.league + l.game.date + l.game.home + l.label}>
+                <a href={matchLink(l.game)}>
+                  <span className="sel">{l.label === "Home" ? l.game.home : l.label === "Away" ? l.game.away : l.label}</span>
+                  <span className="muted small">{l.game.home} v {l.game.away} · {name(l.league)} · {day(l.game.date)}</span>
+                </a>
+                <span className="lo">{odds2(l.odds)}<small className="muted">{pct(l.p)}</small></span>
+              </li>
+            ))}
+          </ul>
+          <p className="sum">Odds <strong>{a.odds.toFixed(2)}</strong> · model chance <strong>{pct(a.p)}</strong> · EV <strong className={a.ev > 0 ? "pos" : "neg"}>{evText(a.ev)}</strong>{a.stake > 0 ? <> · stake {(a.stake * 100).toFixed(1)}%</> : null}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Accas({ all, leagues, s }: { all: Game[][] | null; leagues: League[]; s: Settings }) {
+  const [scope, setScope] = useState("ALL");
+  const [size, setSize] = useState(3);
+  const pool = useMemo(() => (all ? legs(all, s) : []), [all, s]);
+  if (!all) return <p className="muted pad">Loading every league…</p>;
+  const scoped = scope === "ALL" ? pool : pool.filter((l) => l.league === scope);
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="pair">
+          <label>Leagues<select value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="ALL">Across all leagues</option>
+            {leagues.map((l) => <option key={l.code} value={l.code}>{l.country} – {l.name} only</option>)}
+          </select></label>
+          <label>Size<select value={size} onChange={(e) => setSize(Number(e.target.value))}><option value={3}>3 legs</option><option value={5}>5 legs</option></select></label>
+        </div>
+        <p className="muted small">{new Set(scoped.map((l) => l.game.date + l.game.home)).size} fixtures in the next {s.accaDays} days. One leg per match; markets with bookmaker odds only (1X2 and over/under 2.5).</p>
+      </section>
+      <AccaCard a={acca(scoped, size, "value", s)} title={`${size}-fold value acca`} leagues={leagues} />
+      <AccaCard a={acca(scoped, size, "likely", s)} title={`${size}-fold most likely`} leagues={leagues} />
+      <p className="muted small">Each leg's bookmaker margin multiplies in an acca, so a "most likely" acca usually has negative EV. The value acca only uses legs the model rates as value, and is still a long shot.</p>
+    </div>
+  );
+}
+
 function WhatIf({ games, s }: { games: Game[]; s: Settings }) {
   const teams = useMemo(() => [...new Set(games.filter((g) => g.season === games[games.length - 1]?.season).flatMap((g) => [g.home, g.away]))].sort(), [games]);
   const [home, setHome] = useState("");
@@ -263,7 +317,11 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
         {field("minGames", "Minimum venue games", 1, "Fewer than this and no prediction is made.")}
         {field("rho", "Dixon-Coles rho", 0.01, "Low-score correction, about −0.1 to 0. 0 = off.")}
         {field("kellyFraction", "Kelly fraction", 0.05, "0.25 = quarter Kelly.")}
-        {field("minEdge", "Value threshold", 0.01, "Minimum EV to flag value, e.g. 0.03 = 3%.")}
+        {field("minEdge", "Value from (EV)", 0.01, "Minimum edge to flag value. 0.05 = 5%.")}
+        {field("maxEdge", "Value up to (EV)", 0.05, "Bigger edges are usually model error, so they aren't flagged. 0.3 = 30%.")}
+        {field("minProb", "Ignore chances below", 0.05, "Long shots the model can't price well. 0.2 = 20%.")}
+        {field("accaMinOdds", "Acca: minimum odds per leg", 0.05, "Stops accas filling up with near-certainties that add nothing.")}
+        {field("accaDays", "Acca: days ahead", 1, "Fixtures from today up to this many days ahead.")}
         <button className="btn" onClick={() => setS(DEFAULT_SETTINGS)}>Reset to defaults</button>
       </section>
       <section className="card"><h2>Data</h2>
@@ -288,6 +346,7 @@ function App() {
   const [league, setLeague] = useState(() => localStorage.getItem("fp:league") ?? "E0");
   const [games, setGames] = useState<Game[] | null>(null);
   const [err, setErr] = useState("");
+  const [all, setAll] = useState<Game[][] | null>(null);
   const [s, setS0] = useState<Settings>(loadSettings);
   const setS = (x: Settings) => { setS0(x); saveSettings(x); };
   const parts = hash.split("/").filter(Boolean);
@@ -298,6 +357,11 @@ function App() {
     setGames(null);
     loadGames(want).then(setGames, (e: Error) => setErr(e.message));
   }, [want]);
+  const tab0 = parts[0] ?? "";
+  useEffect(() => {
+    if (tab0 !== "accas" || all || !leagues.length) return;
+    Promise.all(leagues.map((l) => loadGames(l.code))).then(setAll, (e: Error) => setErr(e.message));
+  }, [tab0, all, leagues]);
   const pick = (c: string) => { setLeague(c); try { localStorage.setItem("fp:league", c); } catch { /* ignore */ } if (parts[0] === "m") location.hash = "#/"; };
 
   const tab = parts[0] ?? "";
@@ -312,6 +376,7 @@ function App() {
       </header>
       <nav className="tabs">
         <a href="#/" className={tab === "" || tab === "m" ? "on" : ""}>Fixtures</a>
+        <a href="#/accas" className={tab === "accas" ? "on" : ""}>Accas</a>
         <a href="#/whatif" className={tab === "whatif" ? "on" : ""}>What-if</a>
         <a href="#/tables" className={tab === "tables" ? "on" : ""}>Tables</a>
         <a href="#/settings" className={tab === "settings" ? "on" : ""}>Settings</a>
@@ -319,6 +384,7 @@ function App() {
       <main>
         {err && <p className="card warn">{err}</p>}
         {tab === "settings" ? <Status s={s} setS={setS} leagues={leagues} />
+          : tab === "accas" ? <Accas all={all} leagues={leagues} s={s} />
           : !games ? <p className="muted pad">Loading {lg ? lg.name : want}…</p>
           : tab === "m" ? (
             <>

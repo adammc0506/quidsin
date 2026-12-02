@@ -30,8 +30,17 @@ export async function loadGames(league: string): Promise<Game[]> {
 
 // ---------------- settings ----------------
 
-export type Settings = Options & { rho: number; kellyFraction: number; minEdge: number };
-export const DEFAULT_SETTINGS: Settings = { ...DEFAULTS, rho: 0, kellyFraction: 0.25, minEdge: 0.03 };
+export type Settings = Options & { rho: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
+export const DEFAULT_SETTINGS: Settings = {
+  ...DEFAULTS, rho: 0, kellyFraction: 0.25,
+  minEdge: 0.05, // flag value from 5% EV
+  maxEdge: 0.3, // edges above 30% are almost always the model being wrong, not the bookmaker
+  minProb: 0.2, // ignore long shots the model can't price well
+  accaMinOdds: 1.2, // each acca leg must pay at least this
+  accaDays: 4, // accas use fixtures in the next few days
+};
+/** A price counts as value only inside a believable band. */
+export const isValue = (p: { p: number; ev: number | null }, s: Settings) => p.ev !== null && p.ev >= s.minEdge && p.ev <= s.maxEdge && p.p >= s.minProb;
 export function loadSettings(): Settings {
   try {
     return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("fp:settings") ?? "{}") };
@@ -86,7 +95,7 @@ export function predict(history: Game[], home: string, away: string, date: strin
     price("Home", m.home, o.h ?? null, s), price("Draw", m.draw, o.d ?? null, s), price("Away", m.away, o.a ?? null, s),
     price("Over 2.5", m.over["2.5"], o.over ?? null, s), price("Under 2.5", m.under["2.5"], o.under ?? null, s),
   ];
-  const value = prices.filter((p) => p.ev !== null && p.ev >= s.minEdge).sort((a, b) => b.ev! - a.ev!);
+  const value = prices.filter((p) => isValue(p, s)).sort((a, b) => b.ev! - a.ev!);
   return {
     e, grid, m, share, half1, half2, prices, value, overround1x2: x12, overroundOU: ou,
     corners: corners ? { total: corners.lambdaHome + corners.lambdaAway, lines: countLines(corners.lambdaHome + corners.lambdaAway, 8) } : null,
@@ -128,4 +137,49 @@ export function tables(history: Game[], season: string) {
   }
   const sort = (m: Map<string, T>) => [...m.values()].sort((a, b) => b.pts - a.pts || b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf || a.team.localeCompare(b.team));
   return { all: sort(all), home: sort(home), away: sort(away) };
+}
+
+// ---------------- accumulators ----------------
+
+export type Leg = { league: string; game: Game; label: string; p: number; odds: number; ev: number };
+export type Acca = { legs: Leg[]; odds: number; p: number; ev: number; stake: number };
+
+/** Every priced selection for upcoming fixtures in the window, one row per market with bookmaker odds. */
+export function legs(all: Game[][], s: Settings): Leg[] {
+  const from = new Date().toISOString().slice(0, 10);
+  const to = new Date(Date.now() + s.accaDays * 86400000).toISOString().slice(0, 10);
+  const out: Leg[] = [];
+  for (const games of all) {
+    for (const g of games) {
+      if (g.hg !== null || g.date < from || g.date > to) continue;
+      const pr = predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder });
+      if (!pr) continue;
+      for (const x of pr.prices) if (x.odds && x.odds >= s.accaMinOdds) out.push({ league: g.league, game: g, label: x.label, p: x.p, odds: x.odds, ev: x.ev! });
+    }
+  }
+  return out;
+}
+
+const key = (l: Leg) => `${l.league}|${l.game.date}|${l.game.home}|${l.game.away}`;
+
+/**
+ * Picks n legs from different matches. "likely": highest model probability (the safest-looking acca).
+ * "value": legs inside the value band, best EV first. Matches are independent, so probabilities multiply.
+ */
+export function acca(pool: Leg[], n: number, mode: "likely" | "value", s: Settings): Acca | null {
+  const cands = mode === "value" ? pool.filter((l) => isValue(l, s)).sort((a, b) => b.ev - a.ev) : [...pool].sort((a, b) => b.p - a.p || b.ev - a.ev);
+  const chosen: Leg[] = [];
+  const used = new Set<string>();
+  for (const l of cands) {
+    if (used.has(key(l))) continue;
+    chosen.push(l);
+    used.add(key(l));
+    if (chosen.length === n) break;
+  }
+  if (chosen.length < n) return null;
+  const odds = chosen.reduce((x, l) => x * l.odds, 1);
+  const p = chosen.reduce((x, l) => x * l.p, 1);
+  const b = odds - 1;
+  const stake = Math.max(0, ((b * p - (1 - p)) / b) * s.kellyFraction);
+  return { legs: chosen, odds, p, ev: p * odds - 1, stake };
 }

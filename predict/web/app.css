@@ -62,3 +62,10 @@ main { display: flex; flex-direction: column; gap: 12px; }
 .setting small { grid-column: 1 / -1; }
 .btn { font: inherit; font-weight: 700; color: var(--ink); background: #1e3529; border: 1px solid var(--line); border-radius: 999px; min-height: 42px; padding: 0 16px; align-self: start; cursor: pointer; }
 footer { margin-top: 24px; text-align: center; }
+.legs li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.legs li:first-child { border-top: 0; }
+.legs a { display: flex; flex-direction: column; min-width: 0; }
+.legs .sel { font-weight: 700; }
+.legs .lo { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.acca .sum { font-size: 0.92rem; }
+.pos { color: var(--home); } .neg { color: #f87171; }
