@@ -1,5 +1,5 @@
 // Loads match data from the API and turns it into model output.
-import { countLines, DEFAULTS, ev, expectancy, fairOdds, kelly, markets, overround, scoreGrid, type Match, type Options } from "../engine";
+import { countLines, DEFAULTS, ev, expectancy, fairOdds, fairProbs, kelly, markets, overround, scoreGrid, type Match, type Options } from "../engine.ts";
 
 export type Game = Match & {
   league: string; season: string; time?: string;
@@ -15,6 +15,15 @@ async function get<T>(path: string): Promise<T> {
   return r.json();
 }
 export const loadLeagues = () => get<League[]>("/api/leagues");
+export type TunedReport = {
+  at: string; holdoutSeasons: string[];
+  tuned: { params: TunedParams; holdout: HoldoutSummary };
+  blended: { params: TunedParams; holdout: HoldoutSummary } | null;
+  defaults: { params: TunedParams; holdout: HoldoutSummary };
+};
+export type TunedParams = { halfLifeDays: number | null; priorGames: number; minGames: number; rho: number; blend: number };
+export type HoldoutSummary = { matches: number; logLoss: number; accuracy: number; vsMarket: { matches: number; ours: number; market: number }; value: { bets: number; won: number; profit: number } };
+export const loadParams = () => get<TunedReport | null>("/api/params");
 export const loadStatus = () => get<{ loads: { at: string; note: string }[]; unmapped: { country: string; name: string; league: string; firstSeen: string }[] }>("/api/status");
 const gameCache = new Map<string, Promise<Game[]>>();
 /** Cached per page visit, so switching tabs doesn't fetch the same league twice. */
@@ -41,9 +50,9 @@ async function fetchGames(league: string): Promise<Game[]> {
 
 // ---------------- settings ----------------
 
-export type Settings = Options & { oddsFormat: "decimal" | "fractional"; rho: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
+export type Settings = Options & { oddsFormat: "decimal" | "fractional"; rho: number; blend: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULTS, oddsFormat: "decimal", rho: 0, kellyFraction: 0.25,
+  ...DEFAULTS, oddsFormat: "decimal", rho: 0, blend: 0, kellyFraction: 0.25,
   minEdge: 0.05, // flag value from 5% EV
   maxEdge: 0.3, // edges above 30% are almost always the model being wrong, not the bookmaker
   minProb: 0.2, // ignore long shots the model can't price well
@@ -54,7 +63,9 @@ export const DEFAULT_SETTINGS: Settings = {
 export const isValue = (p: { p: number; ev: number | null }, s: Settings) => p.ev !== null && p.ev >= s.minEdge && p.ev <= s.maxEdge && p.p >= s.minProb;
 export function loadSettings(): Settings {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("fp:settings") ?? "{}") };
+    const v = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("fp:settings") ?? "{}") };
+    if (v.halfLifeDays === null) v.halfLifeDays = Infinity; // JSON can't hold Infinity
+    return v;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -102,9 +113,15 @@ export function predict(history: Game[], home: string, away: string, date: strin
   const o = odds ?? {};
   const x12 = [o.h, o.d, o.a].every((v) => v && v > 1) ? overround([o.h!, o.d!, o.a!]) : null;
   const ou = o.over && o.under ? overround([o.over, o.under]) : null;
+  // Optional blend with the bookmakers' margin-free prices (Settings), used for value and stakes.
+  const w = s.blend;
+  const mk = o.h && o.d && o.a && w > 0 ? fairProbs([o.h, o.d, o.a]) : null;
+  const mo = o.over && o.under && w > 0 ? fairProbs([o.over, o.under])[0] : null;
+  const mix = (ours: number, theirs: number | null | undefined) => (theirs === null || theirs === undefined ? ours : (1 - w) * ours + w * theirs);
+  const over = mix(m.over["2.5"], mo);
   const prices = [
-    price("Home", m.home, o.h ?? null, s), price("Draw", m.draw, o.d ?? null, s), price("Away", m.away, o.a ?? null, s),
-    price("Over 2.5", m.over["2.5"], o.over ?? null, s), price("Under 2.5", m.under["2.5"], o.under ?? null, s),
+    price("Home", mix(m.home, mk?.[0]), o.h ?? null, s), price("Draw", mix(m.draw, mk?.[1]), o.d ?? null, s), price("Away", mix(m.away, mk?.[2]), o.a ?? null, s),
+    price("Over 2.5", over, o.over ?? null, s), price("Under 2.5", 1 - over, o.under ?? null, s),
   ];
   const value = prices.filter((p) => isValue(p, s)).sort((a, b) => b.ev! - a.ev!);
   return {

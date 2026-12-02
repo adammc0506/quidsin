@@ -5,6 +5,12 @@ name: Football data (Football Predict)
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "What to do"
+        required: true
+        default: "Load data, then retune"
+        type: choice
+        options: ["Load data, then retune", "Retune only"]
       seasons:
         description: "Seasons to load (1 = this season only; 6 for the first load)"
         required: true
@@ -35,10 +41,13 @@ jobs:
       - name: Apply database migrations
         run: npx wrangler d1 migrations apply predict --remote -c predict/wrangler.toml
       - name: Download and prepare
+        if: inputs.mode != 'Retune only'
         run: node --experimental-strip-types predict/load/run.ts "${{ inputs.seasons }}"
       - name: Load into the database
+        if: inputs.mode != 'Retune only'
         run: npx wrangler d1 execute predict --remote --yes --file predict/load/out.sql -c predict/wrangler.toml
       - name: Report
+        if: inputs.mode != 'Retune only'
         run: |
           npx wrangler d1 execute predict --remote --json -c predict/wrangler.toml --command \
             "SELECT (SELECT note FROM loads ORDER BY id DESC LIMIT 1) AS load, (SELECT COUNT(*) FROM matches WHERE fthg IS NOT NULL) AS results, (SELECT COUNT(*) FROM matches WHERE fthg IS NULL) AS fixtures, (SELECT group_concat(country || ': ' || name, '; ') FROM unmapped_names) AS unmapped" > rep.json
@@ -47,3 +56,8 @@ jobs:
             console.log(`::notice title=Loaded::${r.load}. Database now holds ${r.results} results and ${r.fixtures} upcoming fixtures.`);
             if (r.unmapped) console.log(`::warning title=Unmapped team names::${r.unmapped}. Add them to predict/load/aliases.ts.`);
           '
+      - name: Retune the model
+        run: |
+          node --experimental-strip-types predict/tune/run.ts
+          npx wrangler d1 execute predict --remote --yes --file predict/tune/out.sql -c predict/wrangler.toml
+          echo "::notice title=Model retuned::$(cat predict/tune/summary.txt)"

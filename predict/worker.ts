@@ -47,6 +47,10 @@ export default {
     try {
       if (url.pathname === "/api/leagues") return await leagues(env);
       if (url.pathname === "/api/status") return await status(env);
+      if (url.pathname === "/api/params") {
+        const r = await env.PREDICT.prepare("SELECT report FROM model_params ORDER BY id DESC LIMIT 1").first<{ report: string }>();
+        return new Response(r?.report ?? "null", { headers: { ...HEADERS, "content-type": "application/json; charset=utf-8" } });
+      }
       const m = /^\/api\/matches\/([A-Z0-9]{1,5})$/.exec(url.pathname);
       if (m) return await matches(env, m[1]);
       if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { ...HEADERS, "content-type": "text/plain" } });

@@ -1,11 +1,12 @@
 import "./app.css";
 import { createContext, StrictMode, useContext, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { Grid } from "../engine";
+import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
+import { replay, score, type BtParams } from "../backtest.ts";
 import {
-  DEFAULT_SETTINGS, acca, form, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
-  type Acca, type Game, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
+  DEFAULT_SETTINGS, acca, form, loadParams, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  type Acca, type Game, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
 const pct = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
@@ -189,6 +190,7 @@ function MatchView({ games, home, away, date, s, odds, fixture }: { games: Game[
         <p className="muted small">Expected goals {e.lambdaHome.toFixed(2)} – {e.lambdaAway.toFixed(2)}. Most likely scores: {m.topScores.map((x) => `${x.home}-${x.away} (${pct(x.p)})`).join(", ")}.</p>
       </section>
       <section className="card"><h2>Prices and value</h2><PriceTable rows={p.prices} s={s} fixture={fixture} />
+        {s.blend > 0 && <p className="muted small">"Model" here is {Math.round((1 - s.blend) * 100)}% model, {Math.round(s.blend * 100)}% bookmaker prices (Settings).</p>}
         <p className="muted small">Bookmaker margin: 1X2 {p.overround1x2 === null ? "–" : pct(p.overround1x2)}, O/U {p.overroundOU === null ? "–" : pct(p.overroundOU)}. Stake is {s.kellyFraction * 100}% Kelly, as a share of your bank.</p>
       </section>
       <section className="card"><h2>Score probabilities</h2><Heatmap grid={p.grid} /></section>
@@ -345,6 +347,75 @@ function Picks({ leagues }: { leagues: League[] }) {
   );
 }
 
+const pp = (x: number) => `${(x * 100).toFixed(1)}%`;
+const toSettings = (s: Settings, p: TunedParams): Settings => ({ ...s, halfLifeDays: p.halfLifeDays ?? Infinity, priorGames: p.priorGames, minGames: p.minGames, rho: p.rho, blend: p.blend });
+
+function Tuned({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
+  const [r, setR] = useState<TunedReport | null | undefined>(undefined);
+  useEffect(() => { loadParams().then(setR, () => setR(null)); }, []);
+  if (r === undefined) return null;
+  if (!r) return <section className="card"><h2>Tuned settings</h2><p className="muted small">Not tuned yet. It runs after each data load.</p></section>;
+  const rows: [string, TunedReport["tuned"] | null][] = [["Starting settings", r.defaults], ["Tuned", r.tuned], ["Tuned + blend", r.blended]];
+  const desc = (p: TunedParams) => `form ${p.halfLifeDays ?? "∞"} days, shrink ${p.priorGames}, rho ${p.rho}${p.blend ? `, blend ${p.blend}` : ""}`;
+  return (
+    <section className="card"><h2>Tuned settings</h2>
+      <p className="muted small">Chosen on older seasons, then tested on {r.holdoutSeasons.join(" and ")}, which tuning never saw. Lower log loss is better. Updated {new Date(r.at).toLocaleDateString("en-GB")}.</p>
+      <div className="scroll"><table className="t">
+        <thead><tr><th className="l">Version</th><th>Log loss</th><th>Right result</th><th>Value bets</th><th>Profit</th></tr></thead>
+        <tbody>
+          {rows.filter((x) => x[1]).map(([name, x]) => (
+            <tr key={name}><th scope="row" className="l">{name}<br /><small className="muted">{desc(x!.params)}</small></th>
+              <td>{x!.holdout.logLoss.toFixed(4)}</td><td>{pp(x!.holdout.accuracy)}</td><td>{x!.holdout.value.bets}</td>
+              <td className={x!.holdout.value.profit >= 0 ? "pos" : "neg"}>{x!.holdout.value.profit.toFixed(1)}</td></tr>
+          ))}
+          <tr><th scope="row" className="l">Bookmakers</th><td>{r.tuned.holdout.vsMarket.market.toFixed(4)}</td><td colSpan={3} className="muted small">on the {r.tuned.holdout.vsMarket.matches} matches with prices</td></tr>
+        </tbody>
+      </table></div>
+      <div className="rowbtns">
+        <button className="btn" onClick={() => setS(toSettings(s, r.tuned.params))}>Use tuned</button>
+        {r.blended && <button className="btn" onClick={() => setS(toSettings(s, r.blended!.params))}>Use tuned + blend</button>}
+      </div>
+    </section>
+  );
+}
+
+function Track({ games, s, setS }: { games: Game[]; s: Settings; setS: (s: Settings) => void }) {
+  const res = useMemo(() => {
+    const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend };
+    const rows = replay(games, prm);
+    const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb };
+    const seasons = [...new Set(rows.map((r) => r.game.season))].sort().reverse();
+    return { all: score(rows, rule), seasons: seasons.map((x) => [x, score(rows.filter((r) => r.game.season === x), rule)] as const) };
+  }, [games, s]);
+  const { all } = res;
+  return (
+    <div className="stack">
+      <section className="card"><h2>How these settings would have done</h2>
+        <p className="muted small">Every past match in this league, predicted only from the games before it, with your current settings. Value bets are 1 unit each at the prices available before kick-off.</p>
+        <div className="scroll"><table className="t">
+          <thead><tr><th className="l">Season</th><th>Games</th><th>Right result</th><th>Log loss</th><th>Bookies</th><th>Value bets</th><th>Profit</th></tr></thead>
+          <tbody>{[["All", all] as const, ...res.seasons].map(([name, x]) => (
+            <tr key={name}><th scope="row" className="l">{name}</th><td>{x.matches}</td><td>{pp(x.accuracy)}</td><td>{x.logLoss.toFixed(3)}</td>
+              <td>{Number.isFinite(x.vsMarket.market) ? x.vsMarket.market.toFixed(3) : "–"}</td><td>{x.value.bets}</td>
+              <td className={x.value.profit >= 0 ? "pos" : "neg"}>{x.value.profit.toFixed(1)}{x.value.bets ? <small className="muted"> ({pp(x.value.profit / x.value.bets)})</small> : null}</td></tr>
+          ))}</tbody>
+        </table></div>
+        <p className="muted small">Log loss: lower is better; "Bookies" is the same score for the bookmakers' own prices. Guessing every result at a third scores 1.099.</p>
+      </section>
+      <section className="card"><h2>Value bets by market</h2>
+        <table className="t"><thead><tr><th className="l">Market</th><th>Bets</th><th>Profit</th><th>Return</th></tr></thead>
+          <tbody>{Object.entries(all.value.byMarket).map(([k, v]) => <tr key={k}><th scope="row" className="l">{k}</th><td>{v.bets}</td><td className={v.profit >= 0 ? "pos" : "neg"}>{v.profit.toFixed(1)}</td><td>{pp(v.profit / v.bets)}</td></tr>)}</tbody></table>
+      </section>
+      <section className="card"><h2>Is it honest?</h2>
+        <p className="muted small">When the model says a result has a given chance, how often did it happen? Close numbers mean the model can be trusted.</p>
+        <table className="t"><thead><tr><th className="l">Model said</th><th>Times</th><th>Average said</th><th>Happened</th></tr></thead>
+          <tbody>{all.calibration.filter((b) => b.n).map((b) => <tr key={b.from}><th scope="row" className="l">{b.from * 100}–{b.from * 100 + 10}%</th><td>{b.n}</td><td>{pp(b.predicted)}</td><td>{pp(b.actual)}</td></tr>)}</tbody></table>
+      </section>
+      <Tuned s={s} setS={setS} />
+    </div>
+  );
+}
+
 function WhatIf({ games, s }: { games: Game[]; s: Settings }) {
   const teams = useMemo(() => [...new Set(games.filter((g) => g.season === games[games.length - 1]?.season).flatMap((g) => [g.home, g.away]))].sort(), [games]);
   const [home, setHome] = useState("");
@@ -405,6 +476,7 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
         {field("priorGames", "Shrinkage (games)", 1, "Pulls teams with few games towards average. 0 = off.")}
         {field("minGames", "Minimum venue games", 1, "Fewer than this and no prediction is made.")}
         {field("rho", "Dixon-Coles rho", 0.01, "Low-score correction, about −0.1 to 0. 0 = off.")}
+        {field("blend", "Blend with bookmaker prices", 0.1, "0 = model only. 0.5 = halfway between the model and the bookmakers.")}
         {field("kellyFraction", "Kelly fraction", 0.05, "0.25 = quarter Kelly.")}
         {field("minEdge", "Value from (EV)", 0.01, "Minimum edge to flag value. 0.05 = 5%.")}
         {field("maxEdge", "Value up to (EV)", 0.05, "Bigger edges are usually model error, so they aren't flagged. 0.3 = 30%.")}
@@ -475,6 +547,7 @@ function App() {
         <a href="#/accas" className={tab === "accas" ? "on" : ""}>Accas</a>
         <a href="#/picks" className={tab === "picks" ? "on" : ""}>My picks{picksApi.picks.length ? ` (${picksApi.picks.length})` : ""}</a>
         <a href="#/whatif" className={tab === "whatif" ? "on" : ""}>What-if</a>
+        <a href="#/track" className={tab === "track" ? "on" : ""}>Track record</a>
         <a href="#/tables" className={tab === "tables" ? "on" : ""}>Tables</a>
         <a href="#/settings" className={tab === "settings" ? "on" : ""}>Settings</a>
         <button className="fmt" aria-label={`Odds shown as ${s.oddsFormat}. Tap to switch.`} onClick={() => setS({ ...s, oddsFormat: s.oddsFormat === "decimal" ? "fractional" : "decimal" })}>
@@ -501,6 +574,7 @@ function App() {
           )
           : tab === "whatif" ? <WhatIf games={games} s={s} />
           : tab === "tables" ? <Tables games={games} />
+          : tab === "track" ? <Track games={games} s={s} setS={setS} />
           : <Fixtures games={games} league={want} s={s} />}
       </main>
       <footer className="muted small">For your own analysis. Probabilities, not certainties. Only bet what you can afford to lose; help at begambleaware.org.</footer>

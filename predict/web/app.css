@@ -84,3 +84,4 @@ footer { margin-top: 24px; text-align: center; }
 .st { font-size: 0.72rem; font-weight: 700; color: var(--muted); } .st.won { color: var(--home); } .st.lost { color: #f87171; } .st.missing { color: var(--val); }
 .pick.won { border-color: var(--home); } .pick.lost { border-color: #7f1d1d; }
 .link-btn { font: inherit; font-size: 0.85rem; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; min-height: 36px; }
+.rowbtns { display: flex; flex-wrap: wrap; gap: 8px; }

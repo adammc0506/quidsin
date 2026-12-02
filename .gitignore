@@ -27,3 +27,5 @@ dist-single
 .wrangler
 predict/load/out.sql
 predict/dist
+predict/tune/out.sql
+predict/tune/summary.txt
