@@ -15,7 +15,13 @@ async function get(path: string): Promise<string | null> {
   await wait(1500); // be gentle
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  return new TextDecoder("latin1").decode(await res.arrayBuffer()); // files are Windows-1252
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  // Newer files are UTF-8 (often with a BOM); older ones are Windows-1252.
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
 const sql: string[] = [];

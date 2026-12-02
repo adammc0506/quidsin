@@ -16,6 +16,9 @@ describe("csv and dates", () => {
     expect(t[0][0]).toBe("Div");
     expect(t[2][11]).toBe("Smith, J");
   });
+  it("strips a BOM even if it was decoded as Windows-1252", () => {
+    expect(parseMatches("\u00EF\u00BB\u00BF" + OLD).rows).toHaveLength(1);
+  });
   it("parses two- and four-digit years", () => {
     expect(isoDate("13/08/05")).toBe("2005-08-13");
     expect(isoDate("06/12/2026")).toBe("2026-12-06");

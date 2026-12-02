@@ -9,7 +9,7 @@ export type Row = {
 
 /** RFC 4180-ish CSV: quoted fields, commas and doubled quotes inside quotes, CRLF or LF, optional BOM. */
 export function parseCsv(text: string): string[][] {
-  const s = text.replace(/^﻿/, "");
+  const s = text.replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, ""); // BOM, or a BOM misread as Windows-1252
   const rows: string[][] = [];
   let row: string[] = [], field = "", q = false;
   for (let i = 0; i < s.length; i++) {
