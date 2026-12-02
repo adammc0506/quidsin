@@ -1,0 +1,18 @@
+# Football Predict: personal tool, separate from Tab & Tally. No ads, not linked, not indexed.
+# Deploy with: npx wrangler deploy -c predict/wrangler.toml
+name = "footballpredict"
+main = "worker.ts"
+compatibility_date = "2026-11-01"
+# Not reachable on workers.dev. The custom domain is added only once Cloudflare Access protects it.
+workers_dev = false
+preview_urls = false
+
+[vars]
+REQUIRE_ACCESS = "1"
+
+[[d1_databases]]
+binding = "PREDICT"
+database_name = "predict"
+# Created 2 Dec 2026 (Western Europe).
+database_id = "6a6faaa6-e036-48d3-8d0c-9e6ff8b26548"
+migrations_dir = "migrations"

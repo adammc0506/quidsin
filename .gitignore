@@ -25,3 +25,4 @@ dist-app
 *.sw?
 dist-single
 .wrangler
+predict/load/out.sql
