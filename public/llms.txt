@@ -5,7 +5,7 @@
 ## Tools
 
 - [QuidsIn](https://tabandtally.co.uk/quidsin/): bill splitter that shows who owes whom and the fewest payments to settle up.
-- [Secret Santa](https://tabandtally.co.uk/santa/): online name draw. Everyone sees only their own match; the organiser sees none. Optional wishlists.
+- [Secret Santa](https://tabandtally.co.uk/santa/): online name draw. Everyone sees only their own match; the organiser can optionally see the draw (the group is told) and can add, remove or rename people or redo the draw. Optional wishlists and pairs kept apart.
 - [Whip-round](https://tabandtally.co.uk/whipround/): collect for a gift or leaving do and track who has paid. Never handles the money.
 - [Tally](https://tabandtally.co.uk/tally/): live shared scoreboard for game nights, pool, darts and quizzes.
 - [Killer Pool](https://tabandtally.co.uk/killerpool/): tracker for pub killer and own-ball killer with lives, re-rack payer and final shot options.

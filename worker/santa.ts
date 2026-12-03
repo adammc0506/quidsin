@@ -4,7 +4,8 @@
 //  - The draw is made once, on the server, when the organiser creates it.
 //  - The shared reference (SS-XXXX-XXXX) only lists names and whether each has been opened.
 //  - Each person claims their name once and gets a private key; only that key reveals who they buy for.
-//  - The organiser gets a separate key that can free a name tapped by mistake, but never shows the draw.
+//  - The organiser gets a separate key that can free a name tapped by mistake, add, remove or rename people,
+//    or redo the draw. It shows who got who only if the organiser chose that at creation (the group page says so).
 //  - Keys are stored as SHA-256 hashes.
 
 import { drawWithExclusions } from "./draw";
@@ -32,10 +33,11 @@ type DrawRow = {
   expires_at: string;
   extended: number;
   wishlists: number;
+  organiser_sees: number;
 };
 type PersonRow = { id: string; name: string; claimed: number };
 
-const DRAW_COLS = "id, reference, name, budget_pence, exchange_date, created_at, expires_at, extended, wishlists";
+const DRAW_COLS = "id, reference, name, budget_pence, exchange_date, created_at, expires_at, extended, wishlists, organiser_sees";
 
 function live(d: DrawRow | null, missing = "Draw not found"): DrawRow {
   if (!d) throw new HttpError(404, missing);
@@ -62,6 +64,7 @@ async function publicView(env: SantaEnv, d: DrawRow) {
     exchangeDate: d.exchange_date,
     expiresAt: d.expires_at,
     wishlists: d.wishlists === 1,
+    organiserSees: d.organiser_sees === 1,
     people: (await people(env, d.id)).map((p) => ({ id: p.id, name: p.name, claimed: p.claimed === 1 })),
   };
 }
@@ -92,6 +95,8 @@ async function createDraw(env: SantaEnv, req: Request) {
   }
   if (b.wishlists !== undefined && typeof b.wishlists !== "boolean") throw new HttpError(400, "wishlists must be true or false");
   const wishlists = b.wishlists === false ? 0 : 1;
+  if (b.organiserSees !== undefined && typeof b.organiserSees !== "boolean") throw new HttpError(400, "organiserSees must be true or false");
+  const organiserSees = b.organiserSees === true ? 1 : 0;
   const retention = parseRetention(b.retentionDays);
   if (!retention) throw new HttpError(400, "Draws can be kept for 30 or 90 days");
 
@@ -119,8 +124,8 @@ async function createDraw(env: SantaEnv, req: Request) {
     try {
       await env.SANTA.batch([
         env.SANTA.prepare(
-          "INSERT INTO draws (id, reference, name, budget_pence, exchange_date, admin_hash, created_at, expires_at, wishlists) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ).bind(did, reference, name, budget, date, adminHash, created, expires, wishlists),
+          "INSERT INTO draws (id, reference, name, budget_pence, exchange_date, admin_hash, created_at, expires_at, wishlists, organiser_sees) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(did, reference, name, budget, date, adminHash, created, expires, wishlists, organiserSees),
         ...members.map((m, i) =>
           env.SANTA.prepare(
             "INSERT INTO participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)",
@@ -178,8 +183,10 @@ async function getMe(env: SantaEnv, token: string) {
   const to = await env.SANTA.prepare("SELECT name, wishlist FROM participants WHERE id = ?")
     .bind(p.gives_to)
     .first<{ name: string; wishlist: string }>();
+  const changed = await env.SANTA.prepare("UPDATE participants SET match_changed = 0 WHERE id = ? AND match_changed = 1").bind(p.id).run();
   return json({
     draw: await publicView(env, d),
+    matchChanged: changed.meta.changes === 1,
     me: { id: p.id, name: p.name, wishlist: p.wishlist },
     recipient: { name: to?.name ?? "", wishlist: d.wishlists === 1 ? (to?.wishlist ?? "") : "" },
   });
@@ -205,9 +212,99 @@ async function drawByAdmin(env: SantaEnv, token: string) {
   );
 }
 
+async function adminView(env: SantaEnv, d: DrawRow) {
+  const out: Record<string, unknown> = { ...(await publicView(env, d)), canExtend: canExtend(d) };
+  if (d.organiser_sees === 1) {
+    const r = await env.SANTA.prepare(
+      "SELECT g.name AS giver, r.name AS receiver FROM participants g JOIN participants r ON r.id = g.gives_to WHERE g.draw_id = ? ORDER BY g.position",
+    ).bind(d.id).all<{ giver: string; receiver: string }>();
+    out.pairs = r.results;
+  }
+  return json(out);
+}
+
 async function getAdmin(env: SantaEnv, token: string) {
+  return adminView(env, await drawByAdmin(env, token));
+}
+
+// ---------- organiser edits ----------
+
+type Link = { id: string; name: string; gives_to: string; claimed: number };
+const links = async (env: SantaEnv, drawId: string) =>
+  (await env.SANTA.prepare("SELECT id, name, gives_to, claim_hash IS NOT NULL AS claimed FROM participants WHERE draw_id = ? ORDER BY position").bind(drawId).all<Link>()).results;
+
+/** Saves new matches; anyone who had already opened theirs and now has a different person is flagged. */
+async function saveMatches(env: SantaEnv, before: Link[], next: Map<string, string>) {
+  const stmts = before
+    .filter((p) => next.has(p.id) && next.get(p.id) !== p.gives_to)
+    .map((p) => env.SANTA.prepare("UPDATE participants SET gives_to = ?, match_changed = ? WHERE id = ?").bind(next.get(p.id)!, p.claimed ? 1 : 0, p.id));
+  if (stmts.length) await env.SANTA.batch(stmts);
+  return before.filter((p) => p.claimed && next.has(p.id) && next.get(p.id) !== p.gives_to).length;
+}
+
+const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+
+async function addPerson(env: SantaEnv, token: string, req: Request) {
   const d = await drawByAdmin(env, token);
-  return json({ ...(await publicView(env, d)), canExtend: canExtend(d) });
+  const name = cleanText((await body(req)).name, "Name", 40);
+  const all = await links(env, d.id);
+  if (all.length >= MAX_PEOPLE) throw new HttpError(409, `A Secret Santa holds up to ${MAX_PEOPLE} people`);
+  if (all.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, "Someone already has that name");
+  // Slot the newcomer in after someone who hasn't opened theirs yet, so nobody who has looked gets a surprise change.
+  const unopened = all.filter((p) => !p.claimed);
+  const x = pick(unopened.length ? unopened : all);
+  const id = uid();
+  const pos = all.length;
+  await env.SANTA.prepare("INSERT INTO participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)").bind(id, d.id, name, pos, x.gives_to).run();
+  const told = await saveMatches(env, all, new Map([[x.id, id]]));
+  return json({ ok: true, changedOpened: told });
+}
+
+async function removePerson(env: SantaEnv, token: string, id: string) {
+  const d = await drawByAdmin(env, token);
+  const all = await links(env, d.id);
+  const p = all.find((x) => x.id === id);
+  if (!p) throw new HttpError(404, "That name isn't in this draw");
+  if (all.length <= 3) throw new HttpError(409, "A Secret Santa needs at least 3 people");
+  const giver = all.find((x) => x.gives_to === id)!;
+  // The person buying for them takes over their person. If that would make two people simply swap, redo the draw instead.
+  if (giver.id === p.gives_to || all.find((x) => x.id === p.gives_to)!.gives_to === giver.id)
+    throw new HttpError(409, "Removing them would leave two people buying for each other. Redo the whole draw instead.");
+  await env.SANTA.prepare("DELETE FROM participants WHERE id = ? AND draw_id = ?").bind(id, d.id).run();
+  const told = await saveMatches(env, all, new Map([[giver.id, p.gives_to]]));
+  return json({ ok: true, changedOpened: told });
+}
+
+async function renamePerson(env: SantaEnv, token: string, id: string, req: Request) {
+  const d = await drawByAdmin(env, token);
+  const name = cleanText((await body(req)).name, "Name", 40);
+  try {
+    const r = await env.SANTA.prepare("UPDATE participants SET name = ? WHERE id = ? AND draw_id = ?").bind(name, id, d.id).run();
+    if (r.meta.changes !== 1) throw new HttpError(404, "That name isn't in this draw");
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) throw new HttpError(409, "Someone already has that name");
+    throw e;
+  }
+  return json({ ok: true });
+}
+
+async function redraw(env: SantaEnv, token: string, req: Request) {
+  const d = await drawByAdmin(env, token);
+  const b = await body(req);
+  const all = await links(env, d.id);
+  const index = new Map(all.map((p, i) => [p.id, i]));
+  const banned: [number, number][] = [];
+  if (b.exclusions !== undefined && b.exclusions !== null) {
+    if (!Array.isArray(b.exclusions) || b.exclusions.length > 100) throw new HttpError(400, "Too many pairs to keep apart");
+    for (const x of b.exclusions) {
+      if (!Array.isArray(x) || x.length !== 2 || !index.has(x[0]) || !index.has(x[1]) || x[0] === x[1]) throw new HttpError(400, "Each pair must be two different people in the draw");
+      banned.push([index.get(x[0])!, index.get(x[1])!]);
+    }
+  }
+  const order = drawWithExclusions(all.length, banned);
+  if (!order) throw new HttpError(400, "Those pairs leave no way to draw everyone. Remove one or two pairs and try again.");
+  const told = await saveMatches(env, all, new Map(all.map((p, i) => [p.id, all[order[i]].id])));
+  return json({ ok: true, changedOpened: told });
 }
 
 async function release(env: SantaEnv, token: string, req: Request) {
@@ -236,7 +333,7 @@ async function extendDraw(env: SantaEnv, token: string) {
 
 /** path is everything after /api/santa */
 export async function handleSanta(req: Request, env: SantaEnv, path: string[]): Promise<Response> {
-  const [kind, key, sub] = path;
+  const [kind, key, sub, id] = path;
   const m = req.method;
   if (kind === "draws" && !key) {
     if (m === "POST") return createDraw(env, req);
@@ -256,6 +353,10 @@ export async function handleSanta(req: Request, env: SantaEnv, path: string[]): 
     if (kind === "admin" && !sub && m === "GET") return getAdmin(env, token);
     if (kind === "admin" && sub === "release" && m === "POST") return release(env, token, req);
     if (kind === "admin" && sub === "extend" && m === "POST") return extendDraw(env, token);
+    if (kind === "admin" && sub === "people" && !id && m === "POST") return addPerson(env, token, req);
+    if (kind === "admin" && sub === "people" && id && m === "DELETE") return removePerson(env, token, id);
+    if (kind === "admin" && sub === "people" && id && m === "PUT") return renamePerson(env, token, id, req);
+    if (kind === "admin" && sub === "redraw" && m === "POST") return redraw(env, token, req);
   }
   throw new HttpError(404, "Not found");
 }

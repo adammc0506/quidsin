@@ -1,7 +1,7 @@
 import "@fontsource/young-serif/400.css";
 import "@fontsource-variable/schibsted-grotesk";
 import "./santa.css";
-import { StrictMode, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { formatPence, parsePounds } from "../lib/money";
 import { QrToggle } from "../lib/Qr";
@@ -181,6 +181,7 @@ function NewDraw() {
   const [date, setDate] = useState("");
   const [long, setLong] = useState(false);
   const [wishlists, setWishlists] = useState(true);
+  const [organiserSees, setOrganiserSees] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [pairs, setPairs] = useState<[string, string][]>([]);
@@ -215,6 +216,7 @@ function NewDraw() {
         budgetPence,
         exchangeDate: date || undefined,
         wishlists,
+        organiserSees,
         exclusions: exclusions.length ? exclusions : undefined,
         retentionDays: long ? 90 : 30,
       });
@@ -312,6 +314,17 @@ function NewDraw() {
           </span>
         </label>
         <label className="check">
+          <input type="checkbox" checked={organiserSees} onChange={(e) => setOrganiserSees(e.target.checked)} />
+          <span>
+            <strong>Let me see who got who</strong>
+            <small className="muted">
+              {organiserSees
+                ? "You'll see every match on your organiser page, and the group will be told. Leave this off if you're taking part."
+                : "Off: nobody, including you, can see the matches."}
+            </small>
+          </span>
+        </label>
+        <label className="check">
           <input type="checkbox" checked={long} onChange={(e) => setLong(e.target.checked)} />
           <span>
             <strong>Keep for 3 months</strong>
@@ -337,7 +350,7 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
   const [d, setD] = useState<Draw | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
-  const [freeing, setFreeing] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const load = useCallback(() => api.admin(token).then(setD, (e) => setErr(e.message)), [token]);
   useEffect(() => {
     load();
@@ -354,8 +367,10 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
   const me = mine.get(d.reference);
 
   const flash = (m: string) => {
+    // A newer message restarts the clock, so it isn't cleared by an older message's timer.
+    clearTimeout(noteTimer.current);
     setNote(m);
-    setTimeout(() => setNote(""), 2500);
+    noteTimer.current = setTimeout(() => setNote(""), m.length > 60 ? 6000 : 2500);
   };
 
   return (
@@ -370,8 +385,8 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
           <div className="card warn">
             <strong>Names are drawn. Save this page.</strong>
             <p>
-              This organiser link is the only way back here on another phone. It lets you free a name someone tapped by
-              mistake. It never shows who drew who.
+              This organiser link is the only way back here on another phone. It lets you add, remove or rename people,
+              free a name tapped by mistake, or redo the draw.{d.organiserSees ? " It also shows who got who." : " It never shows who got who."}
             </p>
             <button className="btn" onClick={async () => flash((await copy(adminLink(token))) === "copied" ? "Organiser link copied" : "Couldn't copy")}>
               Copy organiser link
@@ -407,47 +422,7 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
 
         <Details d={d} />
 
-        <section>
-          <h2 className="h2">
-            {opened} of {d.people.length} have opened their name
-          </h2>
-          <ul className="people">
-            {d.people.map((p) => (
-              <li key={p.id}>
-                <span>{p.name}</span>
-                {p.claimed ? (
-                  freeing === p.id ? (
-                    <button
-                      className="link danger"
-                      onClick={async () => {
-                        setFreeing(null);
-                        try {
-                          await api.release(token, p.id);
-                          flash(`${p.name} can pick their name again`);
-                          load();
-                        } catch (x) {
-                          flash((x as Error).message);
-                        }
-                      }}
-                    >
-                      Tap again to free
-                    </button>
-                  ) : (
-                    <button className="link quiet" onClick={() => setFreeing(p.id)} aria-label={`Free ${p.name}'s name`}>
-                      Opened · Free
-                    </button>
-                  )
-                ) : (
-                  <span className="muted small">Not yet</span>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">
-            Free a name only if someone tapped the wrong one. The person who opened it will lose access, and whoever taps it
-            next will see the same match.
-          </p>
-        </section>
+        <Organise d={d} token={token} load={load} flash={flash} opened={opened} />
 
         <p className="muted small">
           Deletes on {new Date(d.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.{" "}
@@ -470,6 +445,104 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
         </p>
       </div>
     </Shell>
+  );
+}
+
+// ---------- organiser: people, edits and (optionally) the draw ----------
+
+function Organise({ d, token, load, flash, opened }: { d: Draw; token: string; load: () => void; flash: (m: string) => void; opened: number }) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const [pairs, setPairs] = useState<[string, string][]>([]);
+  const told = (n: number) => (n ? ` ${n} ${n === 1 ? "person who'd" : "people who'd"} already looked will see a note that their match changed.` : "");
+  const run = async (fn: () => Promise<unknown>, done: (r: unknown) => string) => {
+    try {
+      flash(done(await fn()));
+      load();
+    } catch (x) {
+      flash((x as Error).message);
+    }
+  };
+  const ids = new Map(d.people.map((p) => [p.name, p.id]));
+  return (
+    <>
+      <section>
+        <h2 className="h2">{opened} of {d.people.length} have opened their name</h2>
+        <ul className="people">
+          {d.people.map((p) => (
+            <li key={p.id} className="editable">
+              {editing === p.id ? (
+                <form className="custom" onSubmit={(e) => { e.preventDefault(); const n = newName.trim(); setEditing(null); if (n && n !== p.name) run(() => api.renamePerson(token, p.id, n), () => `Renamed to ${n}`); }}>
+                  <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} aria-label={`New name for ${p.name}`} autoFocus />
+                  <button className="btn">Save</button>
+                </form>
+              ) : (
+                <>
+                  <span>{p.name} <small className="muted">{p.claimed ? "· opened" : "· not yet"}</small></span>
+                  <span className="acts">
+                    <button className="link quiet small" onClick={() => { setEditing(p.id); setNewName(p.name); }} aria-label={`Rename ${p.name}`}>Rename</button>
+                    {p.claimed && (
+                      <button className={`link small ${confirm === "free" + p.id ? "danger" : "quiet"}`} aria-label={`Free ${p.name}'s name`}
+                        onClick={() => { if (confirm !== "free" + p.id) return setConfirm("free" + p.id); setConfirm(null); run(() => api.release(token, p.id), () => `${p.name} can pick their name again`); }}>
+                        {confirm === "free" + p.id ? "Tap to free" : "Free"}
+                      </button>
+                    )}
+                    <button className={`link small ${confirm === "rm" + p.id ? "danger" : "quiet"}`} aria-label={`Remove ${p.name}`}
+                      onClick={() => { if (confirm !== "rm" + p.id) return setConfirm("rm" + p.id); setConfirm(null); run(() => api.removePerson(token, p.id), (r) => `${p.name} removed. Whoever was buying for them now buys for their person.${told((r as { changedOpened: number }).changedOpened)}`); }}>
+                      {confirm === "rm" + p.id ? "Tap to remove" : "Remove"}
+                    </button>
+                  </span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form className="custom" onSubmit={(e) => { e.preventDefault(); const n = adding.trim(); if (!n) return; setAdding(""); run(() => api.addPerson(token, n), (r) => `${n} added to the draw.${told((r as { changedOpened: number }).changedOpened)}`); }}>
+          <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Add someone late" maxLength={40} aria-label="Name to add" />
+          <button className="btn">Add</button>
+        </form>
+        <p className="muted small">A late addition is slotted in next to someone who hasn't opened their name yet, so nobody who's already looked is changed if it can be helped. "Free" is for a name tapped by mistake.</p>
+      </section>
+
+      {d.pairs && (
+        <section className="card">
+          <h2 className="h2">Who's buying for who</h2>
+          {!reveal ? <button className="btn" onClick={() => setReveal(true)}>Show the draw</button> : (
+            <>
+              <ul className="people">{d.pairs.map((x) => <li key={x.giver}><span>{x.giver}</span><span className="muted">buys for <strong>{x.receiver}</strong></span></li>)}</ul>
+              <button className="link quiet small" onClick={() => setReveal(false)}>Hide</button>
+            </>
+          )}
+        </section>
+      )}
+
+      <details className="card redo">
+        <summary>Redo the whole draw</summary>
+        <p className="small">Everyone gets a new person. {opened ? `${opened} ${opened === 1 ? "person has" : "people have"} already looked and will see a note that their match changed.` : "Nobody has looked yet."}</p>
+        {pairs.map(([a, b], i) => (
+          <div className="pair-row" key={i}>
+            <select aria-label={`Pair ${i + 1}, first person`} value={a} onChange={(e) => setPairs(pairs.map((p, j) => (j === i ? [e.target.value, p[1]] : p)))}>
+              <option value="">Choose…</option>{d.people.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+            </select>
+            <span aria-hidden="true">and</span>
+            <select aria-label={`Pair ${i + 1}, second person`} value={b} onChange={(e) => setPairs(pairs.map((p, j) => (j === i ? [p[0], e.target.value] : p)))}>
+              <option value="">Choose…</option>{d.people.filter((p) => p.name !== a).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+            </select>
+            <button type="button" className="link quiet small" onClick={() => setPairs(pairs.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        <button type="button" className="link" onClick={() => setPairs([...pairs, ["", ""]])}>Add a pair to keep apart</button>
+        <button className={`btn ${confirm === "redo" ? "danger-btn" : ""}`} onClick={() => {
+          if (confirm !== "redo") return setConfirm("redo");
+          setConfirm(null);
+          const ex = pairs.filter(([a, b]) => a && b && a !== b).map(([a, b]) => [ids.get(a)!, ids.get(b)!] as [string, string]);
+          run(() => api.redraw(token, ex), (r) => `Names drawn again.${told((r as { changedOpened: number }).changedOpened)}`);
+        }}>{confirm === "redo" ? "Tap again to redo the draw" : "Redo the draw"}</button>
+      </details>
+    </>
   );
 }
 
@@ -518,6 +591,7 @@ function Pick({ refCode }: { refCode: string }) {
           <h1>{d.name}</h1>
         </div>
         <Details d={d} />
+        {d.organiserSees && <p className="muted small">The organiser can see who got who.</p>}
         <h2 className="h2">Which one is you?</h2>
         <p className="muted small">Tap your own name. Once it's opened, it's locked to this phone.</p>
         <ul className="names">
@@ -614,6 +688,7 @@ function MePage({ token, fresh }: { token: string; fresh: boolean }) {
           <p className="kicker">{d.name}</p>
           <h1>Hi {me.name}</h1>
         </div>
+        {data.matchChanged && <p className="card warn" role="status"><strong>Your person has changed.</strong> The organiser updated the draw since you last looked.</p>}
 
         <button
           className={`reveal${open ? " open" : ""}`}

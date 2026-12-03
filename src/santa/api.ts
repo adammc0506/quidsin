@@ -10,11 +10,14 @@ export type Draw = {
   exchangeDate: string | null;
   expiresAt: string;
   wishlists: boolean;
+  organiserSees: boolean;
   people: Person[];
   canExtend?: boolean;
+  pairs?: { giver: string; receiver: string }[];
 };
 export type Me = {
   draw: Draw;
+  matchChanged: boolean;
   me: { id: string; name: string; wishlist: string };
   recipient: { name: string; wishlist: string };
 };
@@ -26,7 +29,7 @@ const call = <T>(path: string, init?: RequestInit) => callApi<T>("santa", path, 
 const post = <T>(path: string, data: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(data) });
 
 export const api = {
-  create: (d: { name: string; members: string[]; budgetPence?: number; exchangeDate?: string; wishlists: boolean; exclusions?: [number, number][]; retentionDays: 30 | 90 }) =>
+  create: (d: { name: string; members: string[]; budgetPence?: number; exchangeDate?: string; wishlists: boolean; organiserSees: boolean; exclusions?: [number, number][]; retentionDays: 30 | 90 }) =>
     post<{ reference: string; adminToken: string }>("/draws", d),
   draw: (ref: string) => call<Draw>(`/draws/${encodeURIComponent(ref)}`),
   claim: (ref: string, personId: string) => post<{ token: string }>(`/draws/${encodeURIComponent(ref)}/claim`, { personId }),
@@ -36,6 +39,10 @@ export const api = {
   admin: (token: string) => call<Draw>(`/admin/${token}`),
   release: (token: string, personId: string) => post<{ ok: true }>(`/admin/${token}/release`, { personId }),
   extend: (token: string) => post<{ expiresAt: string }>(`/admin/${token}/extend`, {}),
+  addPerson: (token: string, name: string) => post<{ changedOpened: number }>(`/admin/${token}/people`, { name }),
+  removePerson: (token: string, id: string) => call<{ changedOpened: number }>(`/admin/${token}/people/${id}`, { method: "DELETE" }),
+  renamePerson: (token: string, id: string, name: string) => call<{ ok: true }>(`/admin/${token}/people/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  redraw: (token: string, exclusions: [string, string][]) => post<{ changedOpened: number }>(`/admin/${token}/redraw`, { exclusions }),
 };
 
 // ---------- this device's keys ----------
