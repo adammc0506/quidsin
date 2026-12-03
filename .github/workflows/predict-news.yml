@@ -1,17 +1,18 @@
 name: Team news (Football Predict)
 
-# API-Football's free plan is built for scheduled use (100 requests a day). Each run uses about 14;
-# Monday mornings also refresh top scorers and assisters (20 more).
+# API-Football's free plan is built for scheduled use (100 requests a day) but only serves yesterday to tomorrow.
+# Each run fetches today and tomorrow (4 requests), three times a day.
 on:
   schedule:
     - cron: "17 7 * * *"
-    - cron: "17 17 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 18 * * *"
   workflow_dispatch:
     inputs:
       players:
-        description: "Also refresh top scorers and assisters"
+        description: "Also refresh top scorers (paid API plan only)"
         type: boolean
-        default: true
+        default: false
 
 concurrency: predict-news
 
@@ -35,7 +36,7 @@ jobs:
       - name: Fetch team news
         run: |
           FLAG=""
-          if [ "${{ inputs.players }}" = "true" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" -lt 12 ]; }; then FLAG=--players; fi
+          if [ "${{ inputs.players }}" = "true" ]; then FLAG=--players; fi
           node --experimental-strip-types predict/news/run.ts $FLAG
       - name: Save
         run: npx wrangler d1 execute predict --remote --yes --file predict/news/out.sql -c predict/wrangler.toml

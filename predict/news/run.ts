@@ -1,5 +1,6 @@
 // Pulls team news from API-Football (free plan: 100 requests a day, 10 a minute) and writes predict/news/out.sql.
-// Each run: fixtures and injuries for the next 7 days (14 requests); top scorers and assists once a week (20 requests).
+// The free plan only serves dates from yesterday to tomorrow and player stats for old seasons, so each run asks for
+// today and tomorrow (4 requests). --players (top scorers) only helps on a paid plan.
 // Usage: APIFOOTBALL_KEY=... node --experimental-strip-types predict/news/run.ts [--players]
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -32,7 +33,7 @@ type Inj = { player: { id: number; name: string; type: string; reason: string | 
 type Top = { player: { id: number; name: string }; statistics: { team: { id: number }; goals: { total: number | null; assists: number | null } }[] };
 
 const sql: string[] = [];
-const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() + i * 86400000).toISOString().slice(0, 10));
+const days = Array.from({ length: 2 }, (_, i) => new Date(Date.now() + i * 86400000).toISOString().slice(0, 10));
 
 // 1. Fixtures: find every API team in our leagues so it can be matched to ours.
 const apiTeams = new Map<string, Map<number, string>>();
@@ -89,5 +90,5 @@ if (process.argv.includes("--players")) {
   console.log(`Key players: ${best.size}`);
 }
 writeFileSync("predict/news/out.sql", sql.join("\n") + "\n");
-console.log(`::notice title=Team news::${injured} absences for the next 7 days. ${used} API requests used.`);
+console.log(`::notice title=Team news::${injured} absences for today and tomorrow. ${used} API requests used.`);
 if (unmatched.length) console.log(`::warning title=Team names not matched::${unmatched.join("; ")}`);
