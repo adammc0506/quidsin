@@ -1,5 +1,6 @@
 // Football Predict API: read-only data for the browser, which runs the maths (engine.ts).
-// Protected by Cloudflare Access on the custom domain; workers.dev is off.
+// Open to anyone with the link (REQUIRE_ACCESS = "0"), but not indexed. API answers are cached at the edge for
+// 10 minutes, so visitors barely touch the database, whose free daily allowance is shared with Tab & Tally.
 
 export interface Env {
   PREDICT: D1Database;
@@ -56,11 +57,30 @@ async function status(env: Env) {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // Belt and braces: Access adds this header to every request it lets through.
     if (env.REQUIRE_ACCESS === "1" && !req.headers.get("cf-access-jwt-assertion")) return new Response("Forbidden", { status: 403, headers: HEADERS });
     const url = new URL(req.url);
     if (req.method !== "GET") return json({ error: "Read only" }, 405);
+    if (url.pathname.startsWith("/api/")) {
+      const cache = (caches as unknown as { default: Cache }).default; // Workers edge cache
+      const key = new Request(url.toString());
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await route(req, env, url);
+      if (res.status === 200) {
+        const stored = new Response(res.clone().body, res);
+        stored.headers.set("cache-control", "public, max-age=600");
+        ctx.waitUntil(cache.put(key, stored));
+      }
+      return res;
+    }
+    return route(req, env, url);
+  },
+};
+
+async function route(req: Request, env: Env, url: URL): Promise<Response> {
+  {
     try {
       if (url.pathname === "/api/leagues") return await leagues(env);
       if (url.pathname === "/api/status") return await status(env);
@@ -83,5 +103,5 @@ export default {
       console.error(e);
       return json({ error: "Something went wrong" }, 500);
     }
-  },
-};
+  }
+}

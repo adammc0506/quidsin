@@ -15,7 +15,7 @@ not_found_handling = "single-page-application"
 run_worker_first = true
 
 [vars]
-REQUIRE_ACCESS = "1"
+REQUIRE_ACCESS = "0"
 
 [[d1_databases]]
 binding = "PREDICT"
