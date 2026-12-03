@@ -85,3 +85,14 @@ footer { margin-top: 24px; text-align: center; }
 .pick.won { border-color: var(--home); } .pick.lost { border-color: #7f1d1d; }
 .link-btn { font: inherit; font-size: 0.85rem; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; min-height: 36px; }
 .rowbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.news li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+.tag { font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; flex: none; }
+.tag.out { background: #f87171; color: #1a0505; } .tag.doubt { background: var(--val); color: #1a1400; }
+.key { color: var(--val); font-size: 0.8rem; }
+.newschip { background: #3b1d1d !important; color: #fca5a5 !important; font-weight: 700; }
+.suggest { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--val); border-radius: 10px; }
+.adjs summary { font-weight: 700; cursor: pointer; min-height: 32px; }
+.adj { display: grid; grid-template-columns: 1fr 52px; gap: 2px 10px; align-items: center; margin-top: 8px; font-size: 0.88rem; }
+.adj span { grid-column: 1 / -1; color: var(--muted); }
+.adj input { padding: 0; min-height: 28px; border: 0; background: none; accent-color: var(--home); }
+.adj output { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }

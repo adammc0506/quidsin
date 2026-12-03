@@ -5,8 +5,8 @@ import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
 import { accaBacktest, replay, score, type BtParams, type BtRow } from "../backtest.ts";
 import {
-  DEFAULT_SETTINGS, acca, form, loadParams, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
-  type Acca, type Game, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
+  DEFAULT_SETTINGS, NO_ADJ, acca, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  type Acca, type Adj, type Game, type News, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
 const pct = (p: number) => `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
@@ -58,6 +58,71 @@ function SaveBtn({ legs, label = "Save" }: { legs: PickLeg[]; label?: string }) 
   );
 }
 type Fixture = { league: string; date: string; home: string; away: string };
+
+type AdjApi = { all: Record<string, Adj>; get: (f: Fixture) => Adj | undefined; set: (f: Fixture, a: Adj) => void };
+const AdjCtx = createContext<AdjApi>({ all: {}, get: () => undefined, set: () => {} });
+function useAdjState(): AdjApi {
+  const [all, setAll] = useState<Record<string, Adj>>(loadAdj);
+  return {
+    all,
+    get: (f) => all[fixtureKey(f)],
+    set: (f, a) => { const next = { ...all, [fixtureKey(f)]: a }; setAll(next); saveAdj(next); },
+  };
+}
+const adjusted = (a?: Adj) => !!a && Object.values(a).some((x) => x !== 0);
+
+function useNews(league: string | undefined) {
+  const [n, setN] = useState<News | null>(null);
+  useEffect(() => { if (league) loadNews(league).then(setN, () => setN(null)); }, [league]);
+  return n;
+}
+
+function TeamNews({ f, games }: { f: Fixture; games: Game[] }) {
+  const news = useNews(f.league);
+  const { get, set } = useContext(AdjCtx);
+  const a = get(f) ?? NO_ADJ;
+  if (!news) return null;
+  const side = (team: string) => news.absences.filter((x) => x.team === team && x.date === f.date);
+  const key = new Map(news.keyPlayers.map((k) => [k.apiPlayer, k]));
+  const sh = suggestCut(f.home, news, games, f.date), sa = suggestCut(f.away, news, games, f.date);
+  const slider = (k: keyof Adj, label: string) => (
+    <label className="adj"><span>{label}</span>
+      <input type="range" min={-30} max={30} step={5} value={a[k]} onChange={(e) => set(f, { ...a, [k]: Number(e.target.value) })} />
+      <output>{a[k] > 0 ? "+" : ""}{a[k]}%</output></label>
+  );
+  return (
+    <section className="card"><h2>Team news</h2>
+      {[f.home, f.away].map((team) => {
+        const list = side(team);
+        return (
+          <div key={team}>
+            <h3>{team}</h3>
+            {!list.length ? <p className="muted small">No reported absences.</p> : (
+              <ul className="news">{list.map((x) => {
+                const k = key.get(x.apiPlayer);
+                return <li key={x.apiPlayer}><span className={`tag ${x.type === "Missing Fixture" ? "out" : "doubt"}`}>{x.type === "Missing Fixture" ? "Out" : "Doubt"}</span>
+                  <span>{x.player}{k ? <strong className="key"> {k.goals} goals, {k.assists} assists</strong> : null}<small className="muted"> {x.reason}</small></span></li>;
+              })}</ul>
+            )}
+          </div>
+        );
+      })}
+      {(sh.cut > 0 || sa.cut > 0) && (
+        <div className="suggest">
+          <p className="small">Key players missing: {[...sh.who, ...sa.who].join(", ")}. Suggested: {sh.cut ? `${f.home} attack −${sh.cut}%` : ""}{sh.cut && sa.cut ? ", " : ""}{sa.cut ? `${f.away} attack −${sa.cut}%` : ""}.</p>
+          <button className="btn" onClick={() => set(f, { ...a, ha: -sh.cut, aa: -sa.cut })}>Apply suggestion</button>
+        </div>
+      )}
+      <details className="adjs" open={adjusted(a)}>
+        <summary>Adjust for team news{adjusted(a) ? " (on)" : ""}</summary>
+        {slider("ha", `${f.home} attack`)}{slider("hd", `${f.home} defence (+ = leakier)`)}
+        {slider("aa", `${f.away} attack`)}{slider("ad", `${f.away} defence (+ = leakier)`)}
+        <button className="link-btn" onClick={() => set(f, NO_ADJ)}>Reset</button>
+        <p className="muted small">Changes apply to this match everywhere, including accas, on this phone.</p>
+      </details>
+    </section>
+  );
+}
 
 // ---------------- shared pieces ----------------
 
@@ -133,12 +198,19 @@ function Form({ games, team }: { games: Game[]; team: string }) {
 
 function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Settings }) {
   const [valueOnly, setValueOnly] = useState(false);
+  const { all: adjs } = useContext(AdjCtx);
+  const news = useNews(league);
   const rows = useMemo(() => {
     const t = today();
     return games
       .filter((g) => g.hg === null && g.date >= t)
-      .map((g) => ({ g, p: predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder }) }));
-  }, [games, s]);
+      .map((g) => ({ g, p: predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder }, adjs[fixtureKey({ ...g, league })]) }));
+  }, [games, s, adjs, league]);
+  const keyOut = (g: Game) => {
+    if (!news) return 0;
+    const key = new Set(news.keyPlayers.map((k) => k.apiPlayer));
+    return news.absences.filter((x) => x.date === g.date && (x.team === g.home || x.team === g.away) && key.has(x.apiPlayer) && x.type === "Missing Fixture").length;
+  };
   const shown = valueOnly ? rows.filter((r) => r.p && r.p.value.length) : rows;
   if (!rows.length) return <p className="card muted">No upcoming fixtures for {league}. They appear after the next data load.</p>;
   let last = "";
@@ -164,6 +236,8 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
                     <div className="chips">
                       <span>O2.5 {pct(p.m.over["2.5"])}</span><span>BTTS {pct(p.m.bttsYes)}</span>
                       <span>xG {p.e.lambdaHome.toFixed(2)}–{p.e.lambdaAway.toFixed(2)}</span>
+                      {keyOut(g) > 0 && <span className="newschip">{keyOut(g)} key player{keyOut(g) > 1 ? "s" : ""} out</span>}
+                      {adjusted(adjs[fixtureKey({ ...g, league })]) && <span className="newschip">Adjusted</span>}
                       {p.value.map((v) => <span key={v.label} className="val">{v.label} @ {odds2(v.odds)} {evText(v.ev)}</span>)}
                     </div>
                   </>
@@ -178,15 +252,19 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
 }
 
 function MatchView({ games, home, away, date, s, odds, fixture }: { games: Game[]; home: string; away: string; date: string; s: Settings; odds?: Parameters<typeof predict>[5]; fixture?: Fixture }) {
-  const p: Prediction | null = useMemo(() => predict(games, home, away, date, s, odds), [games, home, away, date, s, odds]);
+  const { get } = useContext(AdjCtx);
+  const adj = fixture ? get(fixture) : undefined;
+  const p: Prediction | null = useMemo(() => predict(games, home, away, date, s, odds, adj), [games, home, away, date, s, odds, adj]);
   const f = useMemo(() => form(games, home, away, date), [games, home, away, date]);
   if (!p) return <p className="card">Not enough venue games for one of these teams yet (needs {s.minGames}).</p>;
   const { m, e } = p;
   const r = m.resultBtts, ro = m.resultOver25;
   return (
     <div className="stack">
+      {fixture && <TeamNews f={fixture} games={games} />}
       <section className="card">
         <Bars m={m} />
+        {adjusted(adj) && <p className="small warn">Adjusted for team news.</p>}
         <p className="muted small">Expected goals {e.lambdaHome.toFixed(2)} – {e.lambdaAway.toFixed(2)}. Most likely scores: {m.topScores.map((x) => `${x.home}-${x.away} (${pct(x.p)})`).join(", ")}.</p>
       </section>
       <section className="card"><h2>Prices and value</h2><PriceTable rows={p.prices} s={s} fixture={fixture} />
@@ -537,6 +615,7 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
           {st.unmapped.length > 0
             ? <p className="small warn">Team names in fixtures that don't match a team: {st.unmapped.map((u) => `${u.name} (${u.league})`).join(", ")}. Map them in predict/load/aliases.ts.</p>
             : <p className="small muted">All fixture team names matched.</p>}
+          {st.newsUnmatched?.length > 0 && <p className="small warn">Team news names not matched yet: {st.newsUnmatched.map((u) => `${u.name} (${u.league})`).join(", ")}.</p>}
         </>}
       </section>
     </div>
@@ -554,6 +633,7 @@ function App() {
   const [all, setAll] = useState<Game[][] | null>(null);
   const [s, setS0] = useState<Settings>(loadSettings);
   const picksApi = usePicksState();
+  const adjApi = useAdjState();
   const setS = (x: Settings) => { setS0(x); saveSettings(x); };
   oddsFormat = s.oddsFormat;
   const parts = hash.split("/").filter(Boolean);
@@ -574,7 +654,7 @@ function App() {
   const tab = parts[0] ?? "";
   const lg = leagues.find((l) => l.code === want);
   return (
-    <PicksCtx.Provider value={picksApi}>
+    <PicksCtx.Provider value={picksApi}><AdjCtx.Provider value={adjApi}>
     <div className="shell">
       <header className="top">
         <a href="#/" className="brand">Football Predict</a>
@@ -619,7 +699,7 @@ function App() {
       </main>
       <footer className="muted small">For your own analysis. Probabilities, not certainties. Only bet what you can afford to lose; help at begambleaware.org.</footer>
     </div>
-    </PicksCtx.Provider>
+    </AdjCtx.Provider></PicksCtx.Provider>
   );
 }
 

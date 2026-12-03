@@ -1,0 +1,41 @@
+name: Team news (Football Predict)
+
+# API-Football's free plan is built for scheduled use (100 requests a day). Each run uses about 14;
+# Monday mornings also refresh top scorers and assisters (20 more).
+on:
+  schedule:
+    - cron: "17 7 * * *"
+    - cron: "17 17 * * *"
+  workflow_dispatch:
+    inputs:
+      players:
+        description: "Also refresh top scorers and assisters"
+        type: boolean
+        default: true
+
+concurrency: predict-news
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply database migrations
+        run: npx wrangler d1 migrations apply predict --remote -c predict/wrangler.toml
+      - name: Fetch team news
+        run: |
+          FLAG=""
+          if [ "${{ inputs.players }}" = "true" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" -lt 12 ]; }; then FLAG=--players; fi
+          node --experimental-strip-types predict/news/run.ts $FLAG
+      - name: Save
+        run: npx wrangler d1 execute predict --remote --yes --file predict/news/out.sql -c predict/wrangler.toml

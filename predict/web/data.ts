@@ -23,8 +23,58 @@ export type TunedReport = {
 };
 export type TunedParams = { halfLifeDays: number | null; priorGames: number; minGames: number; rho: number; blend: number };
 export type HoldoutSummary = { matches: number; logLoss: number; accuracy: number; vsMarket: { matches: number; ours: number; market: number }; value: { bets: number; won: number; profit: number } };
+export type News = {
+  absences: { date: string; team: string | null; apiPlayer: number; player: string; type: string; reason: string | null }[];
+  keyPlayers: { apiPlayer: number; player: string; team: string | null; goals: number; assists: number }[];
+};
+const newsCache = new Map<string, Promise<News>>();
+export function loadNews(league: string) {
+  let p = newsCache.get(league);
+  if (!p) { p = get<News>(`/api/news/${league}`); newsCache.set(league, p); p.catch(() => newsCache.delete(league)); }
+  return p;
+}
+
+// ---------------- team news adjustments (kept on this phone) ----------------
+
+/** Percentage changes: attack scales the team's own goals, defence scales goals it concedes (+ = leakier). */
+export type Adj = { ha: number; hd: number; aa: number; ad: number };
+export const NO_ADJ: Adj = { ha: 0, hd: 0, aa: 0, ad: 0 };
+export const fixtureKey = (g: { league: string; date: string; home: string; away: string }) => `${g.league}|${g.date}|${g.home}|${g.away}`;
+export function loadAdj(): Record<string, Adj> {
+  try { return JSON.parse(localStorage.getItem("fp:adj") ?? "{}"); } catch { return {}; }
+}
+export function saveAdj(all: Record<string, Adj>) {
+  const today = new Date().toISOString().slice(0, 10);
+  // Old fixtures are dropped so this never grows.
+  const kept = Object.fromEntries(Object.entries(all).filter(([k, v]) => k.split("|")[1] >= today && Object.values(v).some((x) => x !== 0)));
+  try { localStorage.setItem("fp:adj", JSON.stringify(kept)); } catch { /* ignore */ }
+}
+
+/**
+ * Suggested attack cut (%) when scorers are missing: each absent player's share of the team's goal involvement
+ * this season (goals + half of assists), counted fully if out and half if doubtful, scaled by 0.6 because teams
+ * replace some of it. Capped at 30%.
+ */
+export function suggestCut(team: string, news: News, games: Game[], date: string): { cut: number; who: string[] } {
+  const season = games.filter((g) => g.date < date && g.hg !== null).at(-1)?.season;
+  let goals = 0;
+  for (const g of games) if (g.season === season && g.hg !== null && g.date < date) goals += g.home === team ? g.hg! : g.away === team ? g.ag! : 0;
+  if (!goals) return { cut: 0, who: [] };
+  const key = new Map(news.keyPlayers.filter((k) => k.team === team).map((k) => [k.apiPlayer, k]));
+  let share = 0;
+  const who: string[] = [];
+  for (const a of news.absences) {
+    if (a.team !== team || a.date !== date) continue;
+    const k = key.get(a.apiPlayer);
+    if (!k) continue;
+    const w = a.type === "Missing Fixture" ? 1 : 0.5;
+    share += w * Math.min(1, (k.goals + 0.5 * k.assists) / goals);
+    who.push(k.player);
+  }
+  return { cut: Math.min(30, Math.round(share * 60)), who };
+}
 export const loadParams = () => get<TunedReport | null>("/api/params");
-export const loadStatus = () => get<{ loads: { at: string; note: string }[]; unmapped: { country: string; name: string; league: string; firstSeen: string }[] }>("/api/status");
+export const loadStatus = () => get<{ loads: { at: string; note: string }[]; unmapped: { country: string; name: string; league: string; firstSeen: string }[]; newsUnmatched: { league: string; name: string }[] }>("/api/status");
 const gameCache = new Map<string, Promise<Game[]>>();
 /** Cached per page visit, so switching tabs doesn't fetch the same league twice. */
 export function loadGames(league: string): Promise<Game[]> {
@@ -90,10 +140,12 @@ const price = (label: string, p: number, odds: number | null, s: Settings): Pric
 export type Prediction = NonNullable<ReturnType<typeof predict>>;
 
 /** Everything shown for one match, or null when there isn't enough history. */
-export function predict(history: Game[], home: string, away: string, date: string, s: Settings, odds?: { h?: number | null; d?: number | null; a?: number | null; over?: number | null; under?: number | null }) {
+export function predict(history: Game[], home: string, away: string, date: string, s: Settings, odds?: { h?: number | null; d?: number | null; a?: number | null; over?: number | null; under?: number | null }, adj?: Adj) {
   const played = history.filter((g) => g.hg !== null);
-  const e = expectancy(played, home, away, date, s);
-  if (!e) return null;
+  const e0 = expectancy(played, home, away, date, s);
+  if (!e0) return null;
+  const a = adj ?? NO_ADJ;
+  const e = { ...e0, lambdaHome: e0.lambdaHome * (1 + a.ha / 100) * (1 + a.ad / 100), lambdaAway: e0.lambdaAway * (1 + a.aa / 100) * (1 + a.hd / 100) };
   const grid = scoreGrid(e.lambdaHome, e.lambdaAway, s.rho);
   const m = markets(grid);
 
@@ -177,10 +229,11 @@ export function legs(all: Game[][], s: Settings): Leg[] {
   const from = new Date().toISOString().slice(0, 10);
   const to = new Date(Date.now() + s.accaDays * 86400000).toISOString().slice(0, 10);
   const out: Leg[] = [];
+  const adjs = loadAdj();
   for (const games of all) {
     for (const g of games) {
       if (g.hg !== null || g.date < from || g.date > to) continue;
-      const pr = predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder });
+      const pr = predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder }, adjs[fixtureKey(g)]);
       if (!pr) continue;
       for (const x of pr.prices) if (x.odds && x.odds >= s.accaMinOdds) out.push({ league: g.league, game: g, label: x.label, p: x.p, odds: x.odds, ev: x.ev! });
     }

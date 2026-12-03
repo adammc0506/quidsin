@@ -30,12 +30,29 @@ async function matches(env: Env, league: string) {
   return json(r);
 }
 
+/** Upcoming absences and the league's top scorers/assisters, with our team names. */
+async function news(env: Env, league: string) {
+  const [abs, key] = await env.PREDICT.batch([
+    env.PREDICT.prepare(
+      `SELECT i.date, t.name AS team, i.api_player AS apiPlayer, i.player, i.type, i.reason
+       FROM injuries i LEFT JOIN api_teams a ON a.api_id = i.api_team LEFT JOIN teams t ON t.id = a.team_id
+       WHERE i.league = ? ORDER BY i.date, t.name, i.player`,
+    ).bind(league),
+    env.PREDICT.prepare(
+      `SELECT k.api_player AS apiPlayer, k.player, t.name AS team, k.goals, k.assists
+       FROM key_players k LEFT JOIN api_teams a ON a.api_id = k.api_team LEFT JOIN teams t ON t.id = a.team_id WHERE k.league = ?`,
+    ).bind(league),
+  ]);
+  return json({ absences: abs.results, keyPlayers: key.results });
+}
+
 async function status(env: Env) {
-  const [loads, unmapped] = await env.PREDICT.batch([
+  const [loads, unmapped, apiUnmatched] = await env.PREDICT.batch([
     env.PREDICT.prepare("SELECT at, note FROM loads ORDER BY id DESC LIMIT 5"),
     env.PREDICT.prepare("SELECT country, name, league, first_seen AS firstSeen FROM unmapped_names ORDER BY country, name"),
+    env.PREDICT.prepare("SELECT league, api_name AS name FROM api_teams WHERE team_id IS NULL ORDER BY league, api_name"),
   ]);
-  return json({ loads: loads.results, unmapped: unmapped.results });
+  return json({ loads: loads.results, unmapped: unmapped.results, newsUnmatched: apiUnmatched.results });
 }
 
 export default {
@@ -51,6 +68,8 @@ export default {
         const r = await env.PREDICT.prepare("SELECT report FROM model_params ORDER BY id DESC LIMIT 1").first<{ report: string }>();
         return new Response(r?.report ?? "null", { headers: { ...HEADERS, "content-type": "application/json; charset=utf-8" } });
       }
+      const n = /^\/api\/news\/([A-Z0-9]{1,5})$/.exec(url.pathname);
+      if (n) return await news(env, n[1]);
       const m = /^\/api\/matches\/([A-Z0-9]{1,5})$/.exec(url.pathname);
       if (m) return await matches(env, m[1]);
       if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { ...HEADERS, "content-type": "text/plain" } });

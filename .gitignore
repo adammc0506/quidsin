@@ -29,3 +29,4 @@ predict/load/out.sql
 predict/dist
 predict/tune/out.sql
 predict/tune/summary.txt
+predict/news/out.sql
