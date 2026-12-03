@@ -196,23 +196,35 @@ function Form({ games, team }: { games: Game[]; team: string }) {
 
 // ---------------- screens ----------------
 
-function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Settings }) {
+function Fixtures({ sets, leagues, s }: { sets: { league: string; games: Game[] }[]; leagues: League[]; s: Settings }) {
   const [valueOnly, setValueOnly] = useState(false);
   const { all: adjs } = useContext(AdjCtx);
-  const news = useNews(league);
+  const [news, setNews] = useState(new Map<string, News>());
+  const codes = sets.map((x) => x.league).join(",");
+  useEffect(() => {
+    Promise.all(sets.map((x) => loadNews(x.league).then((n) => [x.league, n] as const).catch(() => null)))
+      .then((r) => setNews(new Map(r.filter((x): x is readonly [string, News] => !!x))));
+  }, [codes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const name = (c: string) => leagues.find((l) => l.code === c)?.name ?? c;
   const rows = useMemo(() => {
     const t = today();
-    return games
-      .filter((g) => g.hg === null && g.date >= t)
-      .map((g) => ({ g, p: predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder }, adjs[fixtureKey({ ...g, league })]) }));
-  }, [games, s, adjs, league]);
+    return sets
+      .flatMap(({ league, games }) => games.filter((g) => g.hg === null && g.date >= t).map((g) => {
+        const f = { ...g, league };
+        return { g: f, p: predict(games, g.home, g.away, g.date, s, { h: g.oddH, d: g.oddD, a: g.oddA, over: g.oddOver, under: g.oddUnder }, adjs[fixtureKey(f)]) };
+      }))
+      .sort((x, y) => (x.g.date + (x.g.time ?? "")).localeCompare(y.g.date + (y.g.time ?? "")) || x.g.league.localeCompare(y.g.league));
+  }, [sets, s, adjs]);
   const keyOut = (g: Game) => {
-    if (!news) return 0;
-    const key = new Set(news.keyPlayers.map((k) => k.apiPlayer));
-    return news.absences.filter((x) => x.date === g.date && (x.team === g.home || x.team === g.away) && key.has(x.apiPlayer) && x.type === "Missing Fixture").length;
+    const n = news.get(g.league);
+    if (!n) return 0;
+    const key = new Set(n.keyPlayers.map((k) => k.apiPlayer));
+    return n.absences.filter((x) => x.date === g.date && (x.team === g.home || x.team === g.away) && key.has(x.apiPlayer) && x.type === "Missing Fixture").length;
   };
+  const outCount = (g: Game) => news.get(g.league)?.absences.filter((x) => x.date === g.date && (x.team === g.home || x.team === g.away)).length ?? 0;
   const shown = valueOnly ? rows.filter((r) => r.p && r.p.value.length) : rows;
-  if (!rows.length) return <p className="card muted">No upcoming fixtures for {league}. They appear after the next data load.</p>;
+  if (!sets.length) return <p className="card muted">Choose at least one league with the Leagues button.</p>;
+  if (!rows.length) return <p className="card muted">No upcoming fixtures in your leagues yet. They appear after football-data's Tuesday and Friday updates.</p>;
   let last = "";
   return (
     <>
@@ -227,8 +239,9 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
           last = g.date;
           return [
             head,
-            <li key={g.date + g.home}>
+            <li key={g.league + g.date + g.home}>
               <a className="card fixture" href={matchLink(g)}>
+                <span className="muted small">{name(g.league)}{g.time ? ` · ${g.time}` : ""}</span>
                 <div className="teams"><span>{g.home}</span><span className="muted">v</span><span>{g.away}</span></div>
                 {p ? (
                   <>
@@ -236,8 +249,9 @@ function Fixtures({ games, league, s }: { games: Game[]; league: string; s: Sett
                     <div className="chips">
                       <span>O2.5 {pct(p.m.over["2.5"])}</span><span>BTTS {pct(p.m.bttsYes)}</span>
                       <span>xG {p.e.lambdaHome.toFixed(2)}–{p.e.lambdaAway.toFixed(2)}</span>
-                      {keyOut(g) > 0 && <span className="newschip">{keyOut(g)} key player{keyOut(g) > 1 ? "s" : ""} out</span>}
-                      {adjusted(adjs[fixtureKey({ ...g, league })]) && <span className="newschip">Adjusted</span>}
+                      {keyOut(g) > 0 ? <span className="newschip">{keyOut(g)} key player{keyOut(g) > 1 ? "s" : ""} out</span>
+                        : outCount(g) > 0 ? <span>{outCount(g)} absent</span> : null}
+                      {adjusted(adjs[fixtureKey(g)]) && <span className="newschip">Adjusted</span>}
                       {p.value.map((v) => <span key={v.label} className="val">{v.label} @ {odds2(v.odds)} {evText(v.ev)}</span>)}
                     </div>
                   </>
@@ -346,18 +360,19 @@ function AccaCard({ a, title, leagues }: { a: Acca | null; title: string; league
   );
 }
 
-function Accas({ all, leagues, s }: { all: Game[][] | null; leagues: League[]; s: Settings }) {
-  const [scope, setScope] = useState("ALL");
+function Accas({ all, leagues, chosen, s }: { all: Game[][] | null; leagues: League[]; chosen: string[]; s: Settings }) {
+  const [scope, setScope] = useState("MINE");
   const [size, setSize] = useState(3);
   const pool = useMemo(() => (all ? legs(all, s) : []), [all, s]);
   if (!all) return <p className="muted pad">Loading every league…</p>;
-  const scoped = scope === "ALL" ? pool : pool.filter((l) => l.league === scope);
+  const scoped = scope === "ALL" ? pool : scope === "MINE" ? pool.filter((l) => chosen.includes(l.league)) : pool.filter((l) => l.league === scope);
   return (
     <div className="stack">
       <section className="card">
         <div className="pair">
           <label>Leagues<select value={scope} onChange={(e) => setScope(e.target.value)}>
-            <option value="ALL">Across all leagues</option>
+            <option value="MINE">Your leagues ({chosen.length})</option>
+            <option value="ALL">All leagues</option>
             {leagues.map((l) => <option key={l.code} value={l.code}>{l.country} – {l.name} only</option>)}
           </select></label>
           <label>Size<select value={size} onChange={(e) => setSize(Number(e.target.value))}><option value={3}>3 legs</option><option value={5}>5 legs</option></select></label>
@@ -624,10 +639,48 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
 
 // ---------------- app ----------------
 
+function LeaguePicker({ leagues, chosen, set }: { leagues: League[]; chosen: string[]; set: (c: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const label = chosen.length === 0 ? "Choose leagues" : chosen.length === 1 ? (leagues.find((l) => l.code === chosen[0])?.name ?? chosen[0]) : `${chosen.length} leagues`;
+  return (
+    <div className="picker">
+      <button className="pick-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{label} ▾</button>
+      {open && (
+        <div className="pick-panel" role="group" aria-label="Leagues">
+          <div className="rowbtns">
+            <button className="link-btn" onClick={() => set(leagues.map((l) => l.code))}>All</button>
+            <button className="link-btn" onClick={() => set([])}>None</button>
+            <button className="btn" onClick={() => setOpen(false)}>Done</button>
+          </div>
+          {leagues.map((l) => (
+            <label key={l.code} className="check">
+              <input type="checkbox" checked={chosen.includes(l.code)} onChange={(e) => set(e.target.checked ? [...chosen, l.code] : chosen.filter((c) => c !== l.code))} />
+              <span>{l.country} – {l.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OneLeague({ leagues, value, set }: { leagues: League[]; value: string; set: (c: string) => void }) {
+  return (
+    <label className="one-league"><span className="muted small">League</span>
+      <select value={value} onChange={(e) => set(e.target.value)}>{leagues.map((l) => <option key={l.code} value={l.code}>{l.country} – {l.name}</option>)}</select>
+    </label>
+  );
+}
+
 function App() {
   const hash = useHash();
   const [leagues, setLeagues] = useState<League[]>([]);
   const [league, setLeague] = useState(() => localStorage.getItem("fp:league") ?? "E0");
+  const [chosen, setChosen0] = useState<string[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem("fp:leagues") ?? "null"); return Array.isArray(v) ? v : [localStorage.getItem("fp:league") ?? "E0"]; } catch { return ["E0"]; }
+  });
+  const setChosen = (c: string[]) => { const ordered = leagues.length ? leagues.map((l) => l.code).filter((x) => c.includes(x)) : c; setChosen0(ordered); try { localStorage.setItem("fp:leagues", JSON.stringify(ordered)); } catch { /* ignore */ } };
+  const [sets, setSets] = useState<{ league: string; games: Game[] }[] | null>(null);
   const [games, setGames] = useState<Game[] | null>(null);
   const [err, setErr] = useState("");
   const [all, setAll] = useState<Game[][] | null>(null);
@@ -646,10 +699,15 @@ function App() {
   }, [want]);
   const tab0 = parts[0] ?? "";
   useEffect(() => {
+    if (tab0 !== "") return;
+    setSets(null);
+    Promise.all(chosen.map((c) => loadGames(c).then((games) => ({ league: c, games })))).then(setSets, (e: Error) => setErr(e.message));
+  }, [tab0, chosen.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (tab0 !== "accas" || all || !leagues.length) return;
     Promise.all(leagues.map((l) => loadGames(l.code))).then(setAll, (e: Error) => setErr(e.message));
   }, [tab0, all, leagues]);
-  const pick = (c: string) => { setLeague(c); try { localStorage.setItem("fp:league", c); } catch { /* ignore */ } if (parts[0] === "m") location.hash = "#/"; };
+  const pick = (c: string) => { setLeague(c); try { localStorage.setItem("fp:league", c); } catch { /* ignore */ } };
 
   const tab = parts[0] ?? "";
   const lg = leagues.find((l) => l.code === want);
@@ -658,9 +716,7 @@ function App() {
     <div className="shell">
       <header className="top">
         <a href="#/" className="brand">Football Predict</a>
-        <select aria-label="League" value={want} onChange={(e) => pick(e.target.value)}>
-          {leagues.length ? leagues.map((l) => <option key={l.code} value={l.code}>{l.country} – {l.name}</option>) : <option value={want}>{want}</option>}
-        </select>
+        <LeaguePicker leagues={leagues} chosen={chosen} set={setChosen} />
       </header>
       <nav className="tabs">
         <a href="#/" className={tab === "" || tab === "m" ? "on" : ""}>Fixtures</a>
@@ -677,7 +733,8 @@ function App() {
       <main>
         {err && <p className="card warn">{err}</p>}
         {tab === "settings" ? <Status s={s} setS={setS} leagues={leagues} />
-          : tab === "accas" ? <Accas all={all} leagues={leagues} s={s} />
+          : tab === "accas" ? <Accas all={all} leagues={leagues} chosen={chosen} s={s} />
+          : tab === "" ? (sets ? <Fixtures sets={sets} leagues={leagues} s={s} /> : <p className="muted pad">Loading fixtures…</p>)
           : tab === "picks" ? <Picks leagues={leagues} />
           : !games ? <p className="muted pad">Loading {lg ? lg.name : want}…</p>
           : tab === "m" ? (
@@ -692,10 +749,14 @@ function App() {
               })()}
             </>
           )
-          : tab === "whatif" ? <WhatIf games={games} s={s} />
-          : tab === "tables" ? <Tables games={games} />
-          : tab === "track" ? <Track games={games} leagues={leagues} s={s} setS={setS} />
-          : <Fixtures games={games} league={want} s={s} />}
+          : (
+            <>
+              <OneLeague leagues={leagues} value={want} set={pick} />
+              {tab === "whatif" ? <WhatIf key={want} games={games} s={s} />
+                : tab === "tables" ? <Tables key={want} games={games} />
+                : <Track key={want} games={games} leagues={leagues} s={s} setS={setS} />}
+            </>
+          )}
       </main>
       <footer className="muted small">For your own analysis. Probabilities, not certainties. Only bet what you can afford to lose; help at begambleaware.org.</footer>
     </div>

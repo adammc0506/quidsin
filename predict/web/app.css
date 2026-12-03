@@ -96,3 +96,9 @@ footer { margin-top: 24px; text-align: center; }
 .adj span { grid-column: 1 / -1; color: var(--muted); }
 .adj input { padding: 0; min-height: 28px; border: 0; background: none; accent-color: var(--home); }
 .adj output { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.picker { position: relative; }
+.pick-btn { font: inherit; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-height: 42px; padding: 0 12px; cursor: pointer; max-width: 58vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-panel { position: absolute; right: 0; top: 48px; z-index: 5; width: min(320px, 92vw); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 42px; }
+.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(--home); }
+.one-league { display: flex; flex-direction: column; gap: 4px; }
