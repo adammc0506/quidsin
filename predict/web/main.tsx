@@ -3,7 +3,7 @@ import { createContext, StrictMode, useContext, useEffect, useMemo, useState } f
 import { createRoot } from "react-dom/client";
 import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
-import { replay, score, type BtParams } from "../backtest.ts";
+import { accaBacktest, replay, score, type BtParams, type BtRow } from "../backtest.ts";
 import {
   DEFAULT_SETTINGS, acca, form, loadParams, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
   type Acca, type Game, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
@@ -379,7 +379,46 @@ function Tuned({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
   );
 }
 
-function Track({ games, s, setS }: { games: Game[]; s: Settings; setS: (s: Settings) => void }) {
+function AccaTrack({ games, leagues, s }: { games: Game[]; leagues: League[]; s: Settings }) {
+  const [scope, setScope] = useState<"one" | "all">("all");
+  const [size, setSize] = useState(3);
+  const [all, setAll] = useState<Game[][] | null>(null);
+  useEffect(() => {
+    if (scope !== "all" || all || !leagues.length) return;
+    Promise.all(leagues.map((l) => loadGames(l.code))).then(setAll, () => setAll([]));
+  }, [scope, all, leagues]);
+  const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend };
+  const rows = useMemo<BtRow[] | null>(() => {
+    if (scope === "one") return replay(games, prm);
+    return all ? all.flatMap((g) => replay(g, prm)) : null;
+  }, [scope, games, all, s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb };
+  const res = useMemo(() => rows && (["value", "likely"] as const).map((mode) => [mode, accaBacktest(rows, { size, mode, rule, minOdds: s.accaMinOdds })] as const), [rows, size, s]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <section className="card"><h2>Accas</h2>
+      <p className="muted small">One acca a week, 1 unit each, picked exactly as the Accas tab does, using only what was known before each game.</p>
+      <div className="pair">
+        <label>Leagues<select value={scope} onChange={(e) => setScope(e.target.value as "one" | "all")}><option value="all">Across all leagues</option><option value="one">This league only</option></select></label>
+        <label>Size<select value={size} onChange={(e) => setSize(Number(e.target.value))}><option value={3}>3 legs</option><option value={5}>5 legs</option></select></label>
+      </div>
+      {!res ? <p className="muted small">Loading every league…</p> : res.map(([mode, r]) => (
+        <div key={mode}>
+          <h3>{mode === "value" ? "Value acca" : "Most likely acca"}</h3>
+          <div className="scroll"><table className="t">
+            <thead><tr><th className="l">Season</th><th>Accas</th><th>Landed</th><th>One leg short</th><th>Avg odds</th><th>Profit</th></tr></thead>
+            <tbody>{[["All", r.total] as const, ...r.bySeason].map(([name, x]) => (
+              <tr key={name}><th scope="row" className="l">{name}</th><td>{x.accas}</td><td>{x.landed}{x.accas ? <small className="muted"> ({pp(x.landed / x.accas)})</small> : null}</td>
+                <td>{x.oneShort}</td><td>{odds2(x.avgOdds)}</td>
+                <td className={x.profit >= 0 ? "pos" : "neg"}>{x.profit.toFixed(1)}{x.accas ? <small className="muted"> ({pp(x.profit / x.accas)})</small> : null}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Track({ games, leagues, s, setS }: { games: Game[]; leagues: League[]; s: Settings; setS: (s: Settings) => void }) {
   const res = useMemo(() => {
     const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend };
     const rows = replay(games, prm);
@@ -411,6 +450,7 @@ function Track({ games, s, setS }: { games: Game[]; s: Settings; setS: (s: Setti
         <table className="t"><thead><tr><th className="l">Model said</th><th>Times</th><th>Average said</th><th>Happened</th></tr></thead>
           <tbody>{all.calibration.filter((b) => b.n).map((b) => <tr key={b.from}><th scope="row" className="l">{b.from * 100}–{b.from * 100 + 10}%</th><td>{b.n}</td><td>{pp(b.predicted)}</td><td>{pp(b.actual)}</td></tr>)}</tbody></table>
       </section>
+      <AccaTrack games={games} leagues={leagues} s={s} />
       <Tuned s={s} setS={setS} />
     </div>
   );
@@ -574,7 +614,7 @@ function App() {
           )
           : tab === "whatif" ? <WhatIf games={games} s={s} />
           : tab === "tables" ? <Tables games={games} />
-          : tab === "track" ? <Track games={games} s={s} setS={setS} />
+          : tab === "track" ? <Track games={games} leagues={leagues} s={s} setS={setS} />
           : <Fixtures games={games} league={want} s={s} />}
       </main>
       <footer className="muted small">For your own analysis. Probabilities, not certainties. Only bet what you can afford to lose; help at begambleaware.org.</footer>

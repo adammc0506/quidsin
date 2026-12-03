@@ -131,3 +131,67 @@ export function score(rows: BtRow[], rule: ValueRule) {
   };
 }
 export type Score = ReturnType<typeof score>;
+
+// ---------------- accumulators ----------------
+
+export type AccaOpts = { size: number; mode: "value" | "likely"; rule: ValueRule; minOdds: number };
+type BtLeg = { row: BtRow; label: string; p: number; odds: number; ev: number; won: boolean };
+
+/** Monday of the week a date falls in, so each week gets one acca, built from that week's matches. */
+export function weekOf(date: string) {
+  const d = new Date(date + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function legsOf(r: BtRow, minOdds: number): BtLeg[] {
+  const g = r.game;
+  const all: [string, number, number | null, boolean][] = [
+    ["Home", r.p[0], g.oddH, r.outcome === 0], ["Draw", r.p[1], g.oddD, r.outcome === 1], ["Away", r.p[2], g.oddA, r.outcome === 2],
+    ["Over 2.5", r.pOver, g.oddOver, r.over25], ["Under 2.5", 1 - r.pOver, g.oddUnder, !r.over25],
+  ];
+  return all.filter(([, , o]) => o !== null && o >= minOdds).map(([label, p, o, won]) => ({ row: r, label, p, odds: o!, ev: p * o! - 1, won }));
+}
+
+/**
+ * One acca a week, 1 unit each, picked the same way as the Accas tab: one leg per match, value legs by best edge
+ * or the most likely legs. Rows can come from one league or many.
+ */
+export function accaBacktest(rows: BtRow[], o: AccaOpts) {
+  const weeks = new Map<string, BtRow[]>();
+  for (const r of rows) {
+    const w = weekOf(r.game.date);
+    (weeks.get(w) ?? weeks.set(w, []).get(w)!).push(r);
+  }
+  const placed: { week: string; season: string; odds: number; won: boolean; legsWon: number }[] = [];
+  for (const [week, list] of [...weeks].sort()) {
+    let cands = list.flatMap((r) => legsOf(r, o.minOdds));
+    cands = o.mode === "value"
+      ? cands.filter((l) => l.ev >= o.rule.minEdge && l.ev <= o.rule.maxEdge && l.p >= o.rule.minProb).sort((a, b) => b.ev - a.ev)
+      : cands.sort((a, b) => b.p - a.p || b.ev - a.ev);
+    const chosen: BtLeg[] = [];
+    const used = new Set<BtRow>();
+    for (const l of cands) {
+      if (used.has(l.row)) continue;
+      chosen.push(l);
+      used.add(l.row);
+      if (chosen.length === o.size) break;
+    }
+    if (chosen.length < o.size) continue;
+    placed.push({
+      week, season: chosen[0].row.game.season,
+      odds: chosen.reduce((x, l) => x * l.odds, 1),
+      won: chosen.every((l) => l.won),
+      legsWon: chosen.filter((l) => l.won).length,
+    });
+  }
+  const sum = (list: typeof placed) => ({
+    accas: list.length,
+    landed: list.filter((a) => a.won).length,
+    profit: list.reduce((t, a) => t + (a.won ? a.odds - 1 : -1), 0),
+    avgOdds: list.length ? list.reduce((t, a) => t + a.odds, 0) / list.length : 0,
+    oneShort: list.filter((a) => !a.won && a.legsWon === o.size - 1).length,
+  });
+  const seasons = [...new Set(placed.map((a) => a.season))].sort().reverse();
+  return { total: sum(placed), bySeason: seasons.map((s) => [s, sum(placed.filter((a) => a.season === s))] as const) };
+}

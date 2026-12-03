@@ -1,5 +1,5 @@
 // Picks model settings by replaying every league, scoring on older seasons and reporting on the newest two.
-import { replay, score, type BtGame, type BtParams, type BtRow, type ValueRule } from "../backtest.ts";
+import { accaBacktest, replay, score, type BtGame, type BtParams, type BtRow, type ValueRule } from "../backtest.ts";
 
 export const RULE: ValueRule = { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2 };
 export const DEFAULT: BtParams = { halfLifeDays: 180, priorGames: 4, minGames: 3, rho: 0, blend: 0 };
@@ -44,7 +44,10 @@ export function tune(byLeague: Map<string, BtGame[]>) {
       const t = score(rows.filter((x) => holdout.has(x.game.season)), RULE);
       leagues[code] = { matches: t.matches, logLoss: t.logLoss, accuracy: t.accuracy, marketLogLoss: t.vsMarket.market, oursVsMarket: t.vsMarket.ours, valueBets: t.value.bets, valueProfit: t.value.profit };
     }
-    return { matches: s.matches, logLoss: s.logLoss, accuracy: s.accuracy, brier: s.brier, vsMarket: s.vsMarket, value: s.value, calibration: s.calibration, leagues };
+    const accas: Record<string, unknown> = {};
+    for (const size of [3, 5]) for (const mode of ["value", "likely"] as const)
+      accas[`${size}-${mode}`] = accaBacktest(r.test, { size, mode, rule: RULE, minOdds: 1.2 }).total;
+    return { accas, matches: s.matches, logLoss: s.logLoss, accuracy: s.accuracy, brier: s.brier, vsMarket: s.vsMarket, value: s.value, calibration: s.calibration, leagues };
   };
   const enc = (p: BtParams) => ({ ...p, halfLifeDays: Number.isFinite(p.halfLifeDays) ? p.halfLifeDays : null });
   return {

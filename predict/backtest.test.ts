@@ -56,3 +56,28 @@ describe("score", () => {
     expect(s.value.won).toBeLessThanOrEqual(s.value.bets);
   });
 });
+
+import { accaBacktest, weekOf, type BtRow } from "./backtest";
+describe("acca back-test", () => {
+  const row = (date: string, home: string, outcome: 0 | 1 | 2, p: [number, number, number], odds: [number, number, number]): BtRow => ({
+    game: { date, season: "s", home, away: home + "x", hg: outcome === 0 ? 2 : outcome === 1 ? 1 : 0, ag: outcome === 2 ? 2 : outcome === 1 ? 1 : 0, oddH: odds[0], oddD: odds[1], oddA: odds[2], oddOver: null, oddUnder: null },
+    lh: 1, la: 1, model: p, over: 0.5, market: null, marketOver: null, p, pOver: 0.5, outcome, over25: false,
+  });
+  it("groups by week starting Monday", () => {
+    expect(weekOf("2026-12-06")).toBe("2026-11-30"); // Sunday
+    expect(weekOf("2026-11-30")).toBe("2026-11-30"); // Monday
+  });
+  it("one leg per match, pays only when every leg wins", () => {
+    const week1 = [row("2026-12-05", "A", 0, [0.7, 0.2, 0.1], [1.5, 4, 6]), row("2026-12-05", "B", 0, [0.6, 0.25, 0.15], [1.8, 3.6, 5]), row("2026-12-06", "C", 2, [0.65, 0.2, 0.15], [1.6, 4, 5.5])];
+    const week2 = [row("2026-12-12", "D", 0, [0.7, 0.2, 0.1], [1.5, 4, 6]), row("2026-12-12", "E", 0, [0.6, 0.25, 0.15], [2, 3.6, 5]), row("2026-12-13", "F", 0, [0.65, 0.2, 0.15], [1.6, 4, 5.5])];
+    const r = accaBacktest([...week1, ...week2], { size: 3, mode: "likely", rule: { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2 }, minOdds: 1.2 });
+    expect(r.total.accas).toBe(2);
+    expect(r.total.landed).toBe(1);
+    expect(r.total.oneShort).toBe(1);
+    expect(r.total.profit).toBeCloseTo(1.5 * 2 * 1.6 - 1 - 1, 9);
+  });
+  it("skips weeks without enough legs", () => {
+    const r = accaBacktest([row("2026-12-05", "A", 0, [0.7, 0.2, 0.1], [1.5, 4, 6])], { size: 3, mode: "likely", rule: { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2 }, minOdds: 1.2 });
+    expect(r.total.accas).toBe(0);
+  });
+});

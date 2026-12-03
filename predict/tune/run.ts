@@ -23,5 +23,7 @@ console.log(`Market on the same matches: ${f(report.tuned.holdout.vsMarket.marke
 if (report.blended) console.log(`Blend ${report.blended.params.blend}: log loss ${f(report.blended.holdout.logLoss)}`);
 const v = report.tuned.holdout.value;
 console.log(`Value bets on held-back seasons: ${v.bets} bets, profit ${v.profit.toFixed(1)} units (${v.bets ? ((v.profit / v.bets) * 100).toFixed(1) : 0}%)`);
+for (const [k, a] of Object.entries(report.tuned.holdout.accas as Record<string, { accas: number; landed: number; profit: number; avgOdds: number }>))
+  console.log(`Acca ${k}: ${a.accas} placed, ${a.landed} landed, average odds ${a.avgOdds.toFixed(1)}, profit ${a.profit.toFixed(1)} units (${a.accas ? ((a.profit / a.accas) * 100).toFixed(1) : 0}%)`);
 writeFileSync("predict/tune/out.sql", `INSERT INTO model_params (at, report) VALUES ('${report.at}', '${JSON.stringify(report).replace(/'/g, "''")}');\n`);
 writeFileSync("predict/tune/summary.txt", `Tuned log loss ${f(report.tuned.holdout.logLoss)} v market ${f(report.tuned.holdout.vsMarket.market)} v defaults ${f(report.defaults.holdout.logLoss)}. Value bets ${v.bets}, profit ${v.profit.toFixed(1)} units.`);
