@@ -64,7 +64,9 @@ export default {
     if (req.method !== "GET") return json({ error: "Read only" }, 405);
     if (url.pathname.startsWith("/api/")) {
       const cache = (caches as unknown as { default: Cache }).default; // Workers edge cache
-      const key = new Request(url.toString());
+      // The key carries a data version, so a new load or retune is visible at once instead of after the cache expires.
+      const v = await env.PREDICT.prepare("SELECT (SELECT COALESCE(MAX(id), 0) FROM loads) AS a, (SELECT COALESCE(MAX(rowid), 0) FROM model_params) AS b").first<{ a: number; b: number }>();
+      const key = new Request(`${url.toString()}${url.search ? "&" : "?"}_v=${v?.a ?? 0}.${v?.b ?? 0}`);
       const hit = await cache.match(key);
       if (hit) return hit;
       const res = await route(req, env, url);
