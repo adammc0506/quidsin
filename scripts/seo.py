@@ -114,6 +114,24 @@ TOOLS = [
    ("Can two people claim the same gift?","No. Once a gift is claimed it is taken for everyone else. If someone changes their mind they can unclaim it."),
    ("Does it work for birthdays, Christmas and weddings?","Yes. It is a simple shared list for any occasion. Add links to any shop.")],
   "UtilitiesApplication"),
+ ("predictions","Predictions","Free score prediction league for friends and the office | Tab & Tally",
+  "Free football prediction league. Add the fixtures, everyone predicts the scores before kick-off, and the table works itself out. Any competition. Points only, no betting, no sign-up.",
+  "Predict the scores with your mates",
+  "Add the fixtures for any competition, share one link, and everyone predicts the scores before kick-off. Picks lock at kick-off and are hidden from others until then. The organiser enters the results and the table works itself out: points for the right result, more for the exact score.",
+  ["Add the fixtures and kick-off times. Add more round by round.","Share the link. Everyone joins with their name and predicts.","Enter the results. The table updates for everyone."],
+  [("Is this betting?","No. It is points and bragging rights only. No money goes through Tab & Tally."),
+   ("Can people see each other's predictions?","Only once a match kicks off. Before that, each person sees just their own."),
+   ("Where do the fixtures come from?","The organiser adds them, so it works for any competition: Premier League, World Cup, Six Nations, darts or anything with a score.")],
+  "GameApplication"),
+ ("knockout","Knockout","Free knockout bracket maker for pool, darts and tournaments | Tab & Tally",
+  "Free knockout bracket generator. Add up to 128 players or teams, get a fair draw with byes sorted, tap the winners and everyone follows the bracket live. No sign-up.",
+  "Draw a knockout and run it from your phone",
+  "Add the players or teams and get a single-elimination bracket. Shuffle for a random draw or seed them in order, and byes go to the top seeds automatically. Tap the winner of each match and they move into the next round. Share the code so everyone can follow the draw.",
+  ["Add the players or teams, up to 128.","Choose a random draw or seeds. Byes are sorted for you.","Tap each winner. Share the code so everyone can follow."],
+  [("What happens with an odd number of players?","The bracket is filled to the next size up (8, 16, 32 ...) and the spare places become byes for the top seeds, so nobody plays a bye in a later round."),
+   ("Can I change a result?","Yes. Anything later that depended on it is cleared so you can re-enter it."),
+   ("Is there a plate or losers' bracket?","Not yet. It is a straight knockout.")],
+  "SportsApplication"),
 ]
 
 PAGES = [  # static pages: slug, title, description (head tags only)
@@ -159,7 +177,8 @@ GUIDE = {"santa":("secret-santa-generator","Secret Santa generator guide"),"swee
  "quiz":("pub-quiz-scorer","Pub quiz scorer guide"),"killerpool":("killer-pool-rules","Killer pool rules"),"league":("league-table-maker","League table maker guide"),
  "quidsin":("split-bills-with-friends","How to split bills with friends"),"whipround":("whip-round-for-a-gift","How to run a whip-round"),
  "pickers":("random-team-generator","Random team generator guide"),"tally":("card-game-score-keeper","Score keeper guide"),
- "signup":("sign-up-sheet-maker","Sign-up sheet guide"),"finddate":("group-date-poll","Group date poll guide"),"giftlist":("gift-list-maker","Gift list guide")}
+ "signup":("sign-up-sheet-maker","Sign-up sheet guide"),"finddate":("group-date-poll","Group date poll guide"),"giftlist":("gift-list-maker","Gift list guide"),
+ "predictions":("prediction-league","Prediction league guide"),"knockout":("knockout-bracket-generator","Knockout bracket guide")}
 
 def pre(t):
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
@@ -205,7 +224,7 @@ for slug, title in PAGES:
 hub = ROOT / "index.html"
 s = hub.read_text()
 htitle = "Tab & Tally: free tools for groups, no sign-up"
-hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, quiz scoring and league tables. One shareable code, no sign-up."
+hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, prediction leagues, knockout brackets, quiz scoring and league tables. One shareable code, no sign-up."
 items = [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/{t[0]}/", "name": t[1]} for i, t in enumerate(TOOLS)]
 site = {"@context": "https://schema.org", "@graph": [
     {"@type": "WebSite", "name": "Tab & Tally", "url": SITE + "/", "inLanguage": "en-GB", "description": hdesc},

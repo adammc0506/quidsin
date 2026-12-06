@@ -1,0 +1,28 @@
+/* Knockout: a cup draw on the clubhouse board. Slate black and trophy gold. */
+@import "../lib/base.css";
+:root { --slate: #1f2a37; --slate-2: #121a24; --page: #f1f2f0; --rule: #d8dbd6; --muted: #59616b; --chalk-gold: #e4b22e; --chalk: #fbf7ea; }
+.ko-head { display: flex; flex-direction: column; gap: 6px; }
+.ko-head p { color: var(--muted); }
+.champ { padding: 14px 16px; border-radius: 14px; background: var(--chalk-gold); color: var(--slate-2); font-size: 1.05rem; }
+.champ strong { font-family: var(--serif); font-weight: 400; font-size: 1.3rem; }
+.bracket { display: flex; flex-direction: column; gap: 12px; }
+.rounds { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.rounds button { flex: none; font: inherit; font-weight: 620; min-height: 42px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
+.rounds button.on { background: var(--slate); border-color: var(--slate); color: var(--chalk); }
+.ties { display: flex; flex-direction: column; gap: 10px; }
+.ties > li { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 6px 14px 8px; display: flex; flex-direction: column; }
+.ties > li.bye { background: transparent; border-style: dashed; }
+.side { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.side + .side { border-top: 1px solid var(--rule); }
+.side .nm { font-weight: 620; overflow-wrap: anywhere; }
+.side .sc { font-family: var(--serif); font-size: 1.15rem; }
+.side.won .nm::after { content: " ✓"; color: var(--ok); }
+.side.lost { color: var(--muted); }
+.side.lost .nm { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.side.tbd .nm { color: var(--muted); font-weight: 400; font-style: italic; }
+.ties .link { align-self: flex-start; }
+.sheet { border: 2px solid var(--slate); align-items: stretch; }
+.row-end { display: flex; justify-content: space-between; }
+.warn-text { color: var(--err); }
+textarea { min-height: 150px; }
+.live { text-align: center; }

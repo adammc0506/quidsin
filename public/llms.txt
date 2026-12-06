@@ -15,6 +15,8 @@
 - [League](https://tabandtally.co.uk/league/): league table that works itself out from entered results, with optional generated fixtures.
 - [Sign-up sheet](https://tabandtally.co.uk/signup/): shared sign-up sheet with slots, places and an automatic reserve list, for five-a-side, rotas and bring-a-dish. Optional paid ticks for the organiser; never handles money.
 - [Find a date](https://tabandtally.co.uk/finddate/): group date poll where everyone answers yes, maybe or no; the best date rises to the top and can be added to calendars.
+- [Predictions](https://tabandtally.co.uk/predictions/): score prediction league for any competition. The organiser adds fixtures and results; picks lock at kick-off and stay hidden until then. Points only, no betting.
+- [Knockout](https://tabandtally.co.uk/knockout/): single-elimination bracket for up to 128 players with byes for top seeds; winners move on automatically.
 - [Gift list](https://tabandtally.co.uk/giftlist/): shared wish list where people claim gifts so nobody doubles up; claims are hidden from the list owner.
 
 ## Guides
@@ -31,6 +33,8 @@
 - [Group date poll to find a date that works](https://tabandtally.co.uk/group-date-poll/): Free group date poll, like Doodle with no accounts. Pick a few dates, share one link, everyone says yes, maybe or no, and the best date rises to the top.
 - [Shared gift list so nobody buys the same present](https://tabandtally.co.uk/gift-list-maker/): Make a free shared gift list for birthdays, Christmas or a wedding. People claim gifts so nobody buys the same thing, and claims stay hidden from you so it's still a surprise.
 - [Score keeper for card games and game night](https://tabandtally.co.uk/card-game-score-keeper/): Free online score keeper for card games, board games, darts and pub games. Add players, tap to add points, and everyone watches the live scores on their phone.
+- [Score prediction league for friends and the office](https://tabandtally.co.uk/prediction-league/): Run a free score prediction league with friends or colleagues. Add the fixtures, everyone predicts before kick-off, and the table keeps itself. Any competition, no sign-up.
+- [Knockout bracket generator with byes sorted for you](https://tabandtally.co.uk/knockout-bracket-generator/): Free knockout bracket generator. Add up to 128 players, get a fair draw with byes sorted, tap the winners and share a live bracket. For pool, darts, FIFA and table tennis.
 
 ## About
 

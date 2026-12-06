@@ -31,6 +31,8 @@ const tools: [string, string, string, string, string][] = [
   ["signup:mine", "Sign-up sheet", "/signup/", "l", "Organiser"],
   ["dates:mine", "Find a date", "/finddate/", "l", "Organiser"],
   ["gifts:mine", "Gift list", "/giftlist/", "l", "Owner"],
+  ["pred:mine", "Predictions", "/predictions/", "l", "Organiser"],
+  ["ko:mine", "Knockout", "/knockout/", "k", "Organiser"],
 ];
 for (const [key, label, path, route] of tools)
   for (const e of read(key)) {

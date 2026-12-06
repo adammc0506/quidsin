@@ -25,7 +25,8 @@ function live(l: LeagueRow | null, missing = "Prediction league not found"): Lea
   return l;
 }
 
-const started = (m: MatchRow, t = Date.now()) => Date.parse(m.kickoff) <= t;
+/** A match is closed for predictions once it kicks off, or once a result is in (even if entered early). */
+const started = (m: MatchRow, t = Date.now()) => Date.parse(m.kickoff) <= t || m.home_goals !== null;
 
 async function view(env: PredEnv, l: LeagueRow, role: "public" | "admin" | "me", meId?: string) {
   const db = env.PRED;

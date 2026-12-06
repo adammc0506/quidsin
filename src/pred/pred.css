@@ -1,0 +1,28 @@
+/* Predictions: a matchday programme. Claret with a gold scoreline. */
+@import "../lib/base.css";
+:root { --slate: #6d1a36; --slate-2: #4a1024; --page: #f8f1f3; --rule: #e7d4da; --muted: #6a525a; --chalk-gold: #f2c94c; --chalk: #fff8f0; }
+.pl-head { display: flex; flex-direction: column; gap: 6px; }
+.pl-head p { color: var(--muted); }
+.ptable { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.stack.tight { gap: 8px; }
+.ptable th, .ptable td { padding: 10px 12px; text-align: right; border-top: 1px solid var(--rule); }
+.ptable thead th { border-top: 0; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.ptable .l { text-align: left; font-weight: 600; }
+.ptable .pts { font-family: var(--serif); font-size: 1.1rem; color: var(--slate); }
+.ptable tr.me { background: color-mix(in srgb, var(--chalk-gold) 22%, var(--paper)); }
+.fixtures { display: flex; flex-direction: column; gap: 10px; }
+.fixtures > li { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.fixtures > li.done { background: transparent; }
+.fixtures > li.live { border-color: var(--slate); }
+.teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.teams .home { text-align: right; font-weight: 650; overflow-wrap: anywhere; }
+.teams .away { font-weight: 650; overflow-wrap: anywhere; }
+.teams .score { font-family: var(--serif); font-size: 1.35rem; min-width: 3ch; text-align: center; }
+.guess { display: inline-flex; gap: 6px; }
+.guess input { width: 48px; min-height: 48px; padding: 8px 0; text-align: center; font-family: var(--serif); font-size: 1.25rem; }
+.result-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px dashed var(--rule); }
+.fixture-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; padding-bottom: 10px; border-bottom: 1px dashed var(--rule); }
+.fixture-row .v { color: var(--muted); }
+.fixture-row input[type="datetime-local"] { grid-column: 1 / -1; }
+details summary { cursor: pointer; color: var(--slate); font-weight: 600; }
+.sticky-save { position: sticky; bottom: 12px; box-shadow: 0 6px 18px rgba(74, 16, 36, 0.25); }

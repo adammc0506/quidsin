@@ -23,6 +23,8 @@ export default defineConfig({
         signup: resolve(import.meta.dirname, "signup/index.html"),
         finddate: resolve(import.meta.dirname, "finddate/index.html"),
         giftlist: resolve(import.meta.dirname, "giftlist/index.html"),
+        predictions: resolve(import.meta.dirname, "predictions/index.html"),
+        knockout: resolve(import.meta.dirname, "knockout/index.html"),
         privacy: resolve(import.meta.dirname, "privacy/index.html"),
         about: resolve(import.meta.dirname, "about/index.html"),
         // guides:start
@@ -38,6 +40,8 @@ export default defineConfig({
         "group-date-poll": resolve(import.meta.dirname, "group-date-poll/index.html"),
         "gift-list-maker": resolve(import.meta.dirname, "gift-list-maker/index.html"),
         "card-game-score-keeper": resolve(import.meta.dirname, "card-game-score-keeper/index.html"),
+        "prediction-league": resolve(import.meta.dirname, "prediction-league/index.html"),
+        "knockout-bracket-generator": resolve(import.meta.dirname, "knockout-bracket-generator/index.html"),
         // guides:end
         contact: resolve(import.meta.dirname, "contact/index.html"),
       },
