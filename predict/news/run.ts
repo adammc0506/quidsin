@@ -28,17 +28,21 @@ async function api<T>(path: string): Promise<T[]> {
 const q = (v: string | number | null) => (v === null ? "NULL" : typeof v === "number" ? String(v) : `'${v.replace(/'/g, "''")}'`);
 const d1 = (sql: string) => JSON.parse(execFileSync("npx", ["wrangler", "d1", "execute", "predict", "--remote", "--json", "-c", "predict/wrangler.toml", "--command", sql], { encoding: "utf8", maxBuffer: 1 << 28 }))[0].results;
 
-type Fx = { fixture: { date: string }; league: { id: number }; teams: { home: { id: number; name: string }; away: { id: number; name: string } } };
+type Fx = { fixture: { date: string; status: { short: string } }; goals: { home: number | null; away: number | null }; league: { id: number }; teams: { home: { id: number; name: string }; away: { id: number; name: string } } };
 type Inj = { player: { id: number; name: string; type: string; reason: string | null }; team: { id: number; name: string }; fixture: { date: string }; league: { id: number } };
 type Top = { player: { id: number; name: string }; statistics: { team: { id: number }; goals: { total: number | null; assists: number | null } }[] };
 
 const sql: string[] = [];
-const days = Array.from({ length: 2 }, (_, i) => new Date(Date.now() + i * 86400000).toISOString().slice(0, 10));
+const dayAt = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const days = [dayAt(0), dayAt(1)];
+const scoreDays = [dayAt(-1), dayAt(0), dayAt(1)]; // yesterday's and today's finished games give live scores
+const fixturesOn = new Map<string, Fx[]>();
 
 // 1. Fixtures: find every API team in our leagues so it can be matched to ours.
 const apiTeams = new Map<string, Map<number, string>>();
-for (const day of days) {
-  for (const f of await api<Fx>(`/fixtures?date=${day}`)) {
+for (const day of scoreDays) {
+  fixturesOn.set(day, await api<Fx>(`/fixtures?date=${day}`));
+  for (const f of fixturesOn.get(day)!) {
     const code = CODE.get(f.league.id);
     if (!code) continue;
     const m = apiTeams.get(code) ?? apiTeams.set(code, new Map()).get(code)!;
@@ -60,6 +64,21 @@ for (const [code, teams] of apiTeams) {
   }
   unmatched.push(...r.unmatched.map((n) => `${code}: ${n}`));
 }
+
+// 1b. Live scores: finished games get their score now, so picks settle without waiting for football-data's next file.
+// Only goals are known here; football-data's later load replaces these rows with the full record (corners, cards, odds).
+let scored = 0;
+for (const fx of fixturesOn.values()) {
+  for (const f of fx) {
+    const code = CODE.get(f.league.id);
+    if (!code || !["FT", "AET", "PEN"].includes(f.fixture.status.short) || f.goals.home === null || f.goals.away === null) continue;
+    scored++;
+    const d = f.fixture.date.slice(0, 10);
+    sql.push(`UPDATE matches SET fthg = ${f.goals.home}, ftag = ${f.goals.away} WHERE fthg IS NULL AND league = '${code}' AND date BETWEEN date('${d}', '-1 day') AND date('${d}', '+1 day') ` +
+      `AND home_id = (SELECT team_id FROM api_teams WHERE api_id = ${f.teams.home.id}) AND away_id = (SELECT team_id FROM api_teams WHERE api_id = ${f.teams.away.id});`);
+  }
+}
+if (scored) sql.push(`INSERT INTO loads (at, note) VALUES ('${new Date().toISOString()}', 'Live scores: ${scored} finished games');`);
 
 // 2. Injuries and suspensions for the same days.
 sql.push("DELETE FROM injuries;"); // replaced in full each run; past absences aren't needed
@@ -90,5 +109,5 @@ if (process.argv.includes("--players")) {
   console.log(`Key players: ${best.size}`);
 }
 writeFileSync("predict/news/out.sql", sql.join("\n") + "\n");
-console.log(`::notice title=Team news::${injured} absences for today and tomorrow. ${used} API requests used.`);
+console.log(`::notice title=Team news::${injured} absences for today and tomorrow, ${scored} finished games scored. ${used} API requests used.`);
 if (unmatched.length) console.log(`::warning title=Team names not matched::${unmatched.join("; ")}`);
