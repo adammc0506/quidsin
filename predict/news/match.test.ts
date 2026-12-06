@@ -23,4 +23,7 @@ describe("team name matching", () => {
     expect(Object.fromEntries(r.mapped)).toEqual({ 1: "Man United", 2: "Man City", 3: "Nott'm Forest", 4: "Newcastle", 5: "Tottenham", 6: "West Ham", 7: "Wolves" });
     expect(r.unmatched).toEqual(["Unknown Rovers"]);
   });
+  it("uses fixed names where words differ", () => {
+    expect(Object.fromEntries(assign([{ id: 531, name: "Athletic Club" }], ["Ath Madrid", "Ath Bilbao"]).mapped)).toEqual({ 531: "Ath Bilbao" });
+  });
 });

@@ -27,10 +27,13 @@ export function similarity(x: string, y: string): number {
   return (hit / s.length) * Math.pow(hit / l.length, 0.15);
 }
 
+/** Names too different to match by words: API-Football name -> football-data name. */
+export const FIXED: Record<string, string> = { "Athletic Club": "Ath Bilbao" };
+
 /** Pairs each API team with at most one of ours, best matches first. Returns unmatched API names too. */
 export function assign(apiTeams: { id: number; name: string }[], ours: string[], min = 0.6) {
   const pairs: { id: number; name: string; ours: string; score: number }[] = [];
-  for (const t of apiTeams) for (const o of ours) pairs.push({ id: t.id, name: t.name, ours: o, score: similarity(t.name, o) });
+  for (const t of apiTeams) for (const o of ours) pairs.push({ id: t.id, name: t.name, ours: o, score: FIXED[t.name] === o ? 2 : similarity(t.name, o) });
   pairs.sort((p, q) => q.score - p.score);
   const usedApi = new Set<number>(), usedOurs = new Set<string>();
   const out = new Map<number, string>();
