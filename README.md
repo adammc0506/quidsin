@@ -16,11 +16,25 @@ Split group bills with one shareable reference (e.g. `QI-7KQ4-M9X2`). No sign-up
 
 Every API call needs the group reference, and the Worker validates all input (people belong to the group, shares add up). Free plan: 100,000 API requests a day, D1 5 million rows read and 100,000 written a day, 5 GB storage. The app refreshes an open group every 20 seconds, only while it's on screen.
 
+### Databases
+
+Tools share D1 databases by kind (the free plan allows 10 per account), with tables prefixed by tool:
+
+| Database | Tools | Migrations |
+|---|---|---|
+| `quidsin` | QuidsIn | `migrations/` |
+| `whip` | Whip-round (becomes `lists` with sign-up sheets) | `migrations-whip/` |
+| `scores` | Tally, Killer Pool, Quiz, League (`tally_*`, `killer_*`, `quiz_*`, `league_*`) | `migrations-scores/` |
+| `draws` | Secret Santa, Sweepstake (`santa_*`, `sweep_*`) | `migrations-draws/` |
+| `predict` | Football Predict (separate Worker) | `predict/migrations/` |
+
+Each tool keeps its own binding (`TALLY`, `QUIZ` ...); several bindings point at the same database. A new tool joins the database of its kind with prefixed tables.
+
 ## 2. Run the web app locally
 
 ```bash
 npm install
-npx wrangler d1 migrations apply quidsin --local
+for db in quidsin whip scores draws; do npx wrangler d1 migrations apply $db --local; done
 npm run build && npx wrangler dev   # site + API on http://localhost:8787
 npm run dev                          # or: UI only, demo mode
 npm test                      # money and reference logic tests

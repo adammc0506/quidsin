@@ -70,6 +70,20 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "### QuidsIn is live at $url" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Live check
+        if: env.CLOUDFLARE_API_TOKEN != '' && steps.deploy.outcome == 'success'
+        run: |
+          # Every tool must answer a made-up code with 404, not 500: proves its tables exist after a deploy.
+          sleep 5
+          bad=""
+          for path in groups/QI-ZZZZ-ZZZZ santa/draws/SS-ZZZZ-ZZZZ whip/pots/WR-ZZZZ-ZZZZ tally/boards/TL-ZZZZ-ZZZZ killer/games/KP-ZZZZ-ZZZZ sweep/sweeps/SW-ZZZZ-ZZZZ quiz/quizzes/QZ-ZZZZ-ZZZZ league/leagues/LG-ZZZZ-ZZZZ; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}/api/$path")
+            echo "$path -> $code"
+            if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then bad="$bad $path=$code"; fi
+          done
+          if [ -n "$bad" ]; then echo "::error title=Live check failed::$bad"; exit 1; fi
+          echo "::notice title=Live check::All tools answered"
+
       - name: Connect tabandtally.co.uk
         id: domain
         if: env.CLOUDFLARE_API_TOKEN != '' && steps.deploy.outcome == 'success'
