@@ -3,7 +3,7 @@
 // A list has items; people answer them by name and get a private link to change their answers. No accounts, no money.
 
 import { looksLikeAccountDetails } from "./guard";
-import { HttpError, body, cleanText, hashToken, json, newReference, newToken, now, refPattern, uid } from "./http";
+import { HttpError, body, chunks, cleanText, hashToken, inserts, json, newReference, newToken, now, refPattern, uid } from "./http";
 import { KINDS, MAX_ITEMS, MAX_PEOPLE, PREFIX, RuleError, cleanAnswers, cleanItem, cleanItems, type Kind } from "./listlogic";
 import { expiryFor, extend, isExpired, parseRetention } from "./retention";
 
@@ -106,8 +106,7 @@ async function create(env: ListsEnv, req: Request) {
       await db.batch([
         db.prepare("INSERT INTO lists_lists (id, reference, kind, title, about, options, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
           .bind(id, reference, kind, title, about, JSON.stringify(options), adminHash, created, expires),
-        ...items.map((it, i) => db.prepare("INSERT INTO lists_items (id, list_id, position, label, detail, capacity, day) VALUES (?, ?, ?, ?, ?, ?, ?)")
-          .bind(uid(), id, i, it.label, it.detail, it.capacity, it.day)),
+        ...inserts(db, "INSERT INTO lists_items (id, list_id, position, label, detail, capacity, day)", 7, items.map((it, i) => [uid(), id, i, it.label, it.detail, it.capacity, it.day])),
       ]);
       return json({ reference, adminToken }, 201);
     } catch (e) {
@@ -127,12 +126,14 @@ async function setAnswers(env: ListsEnv, l: ListRow, personId: string, want: Map
   const old = new Map(had.results.map((a) => [a.itemId, a.value]));
   const t = now();
   const stmts: D1PreparedStatement[] = [];
-  for (const [itemId] of old) if (!want.has(itemId)) stmts.push(db.prepare("DELETE FROM lists_answers WHERE person_id = ? AND item_id = ?").bind(personId, itemId));
-  for (const [itemId, v] of want) {
-    if (old.get(itemId) === v) continue;
-    if (old.has(itemId)) stmts.push(db.prepare("UPDATE lists_answers SET value = ? WHERE person_id = ? AND item_id = ?").bind(v, personId, itemId));
-    else stmts.push(db.prepare("INSERT INTO lists_answers (list_id, person_id, item_id, value, created_at) VALUES (?, ?, ?, ?, ?)").bind(l.id, personId, itemId, v, t));
+  const gone = [...old.keys()].filter((id) => !want.has(id));
+  for (const part of chunks(gone)) stmts.push(db.prepare(`DELETE FROM lists_answers WHERE person_id = ? AND item_id IN (${part.map(() => "?").join(", ")})`).bind(personId, ...part));
+  for (const v of new Set(want.values())) {
+    const ids = [...want].filter(([id, x]) => x === v && old.has(id) && old.get(id) !== v).map(([id]) => id);
+    for (const part of chunks(ids)) stmts.push(db.prepare(`UPDATE lists_answers SET value = ? WHERE person_id = ? AND item_id IN (${part.map(() => "?").join(", ")})`).bind(v, personId, ...part));
   }
+  const fresh = [...want].filter(([id]) => !old.has(id));
+  stmts.push(...inserts(db, "INSERT INTO lists_answers (list_id, person_id, item_id, value, created_at)", 5, fresh.map(([id, v]) => [l.id, personId, id, v, t])));
   if (!stmts.length) return;
   try {
     await db.batch(stmts);

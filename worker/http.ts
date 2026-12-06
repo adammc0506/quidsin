@@ -70,3 +70,24 @@ export async function body(req: Request): Promise<Record<string, unknown>> {
   }
   throw new HttpError(400, "Invalid JSON body");
 }
+
+/**
+ * Multi-row INSERTs, split so no statement binds more than 100 values (D1's limit). Fewer statements than one INSERT per row. `tail` is added to each (e.g. ON CONFLICT ...).
+ */
+export function inserts(db: D1Database, head: string, cols: number, rows: unknown[][], tail = ""): D1PreparedStatement[] {
+  const per = Math.max(1, Math.floor(100 / cols));
+  const one = `(${Array.from({ length: cols }, () => "?").join(", ")})`;
+  const out: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const part = rows.slice(i, i + per);
+    out.push(db.prepare(`${head} VALUES ${part.map(() => one).join(", ")}${tail ? " " + tail : ""}`).bind(...part.flat()));
+  }
+  return out;
+}
+
+/** Splits ids so an `IN (...)` list stays under D1's 100 bound values per statement. */
+export function chunks<T>(xs: T[], size = 90): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
+  return out;
+}
