@@ -14,6 +14,7 @@ import { handleWhip, purgeWhip, type WhipEnv } from "./whip";
 import { handleLists, purgeLists, type ListsEnv } from "./lists";
 import { handlePred, purgePred, type PredEnv } from "./pred";
 import { handleKo, purgeKo, type KoEnv } from "./ko";
+import { runFeed } from "./feed";
 
 interface Env extends SantaEnv, WhipEnv, ListsEnv, PredEnv, KoEnv, TallyEnv, KillerEnv, SweepEnv, QuizEnv, LeagueEnv {
   DB: D1Database;
@@ -314,7 +315,12 @@ export default {
       return json({ error: "Something went wrong" }, 500);
     }
   },
-  async scheduled(_controller, env, ctx): Promise<void> {
+  async scheduled(controller, env, ctx): Promise<void> {
+    // Every 15 minutes: fixtures and results for prediction leagues. The daily run does the clean-up.
+    if (controller.cron !== "17 3 * * *") {
+      ctx.waitUntil(runFeed(env).then((n) => console.log(`Feed: ${n}`)));
+      return;
+    }
     ctx.waitUntil(purgeExpired(env).then((n) => console.log(`Purged ${n} expired QuidsIn group(s)`)));
     ctx.waitUntil(purgeSanta(env).then((n) => console.log(`Purged ${n} expired Secret Santa draw(s)`)));
     ctx.waitUntil(purgeSweep(env).then((n) => console.log(`Purged ${n} expired sweepstake(s)`)));

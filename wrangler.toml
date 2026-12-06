@@ -6,9 +6,9 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
-# Daily clean-up of expired groups (03:17 UTC).
+# Daily clean-up of expired groups (03:17 UTC), and every 15 minutes the prediction-league fixtures feed.
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 3 * * *", "*/15 * * * *"]
 
 [assets]
 directory = "./dist"

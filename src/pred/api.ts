@@ -12,6 +12,8 @@ export type League = {
   exactPoints: number;
   resultPoints: number;
   expiresAt: string;
+  comp: string | null;
+  compName: string | null;
   matches: Match[];
   players: { id: string; name: string }[];
   table: { playerId: string; name: string; points: number; exact: number; results: number; played: number }[];
@@ -26,7 +28,7 @@ const call = <T>(path: string, init?: RequestInit) => callApi<T>("pred", path, i
 const send = <T>(method: string, path: string, data?: unknown) => call<T>(path, { method, body: data === undefined ? undefined : JSON.stringify(data) });
 
 export const api = {
-  create: (d: { name: string; about: string; exactPoints: number; resultPoints: number; matches: MatchIn[]; retentionDays: 30 | 90 }) =>
+  create: (d: { name: string; about: string; exactPoints: number; resultPoints: number; matches: MatchIn[]; comp: string | null; retentionDays: 30 | 90 }) =>
     send<{ reference: string; adminToken: string }>("POST", "/leagues", d),
   get: (ref: string) => call<League>(`/leagues/${encodeURIComponent(ref)}`),
   join: (ref: string, name: string) => send<League & { token: string }>("POST", `/leagues/${encodeURIComponent(ref)}/players`, { name }),
@@ -48,3 +50,9 @@ export const adminLink = (token: string) => linkTo("predictions", "admin", token
 export const meLink = (token: string) => linkTo("predictions", "me", token);
 export const kickoffText = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Competitions with automatic fixtures (football-data.org free plan). */
+export const COMPETITIONS: [string, string][] = [
+  ["PL", "Premier League"], ["ELC", "Championship"], ["CL", "Champions League"], ["WC", "World Cup"], ["EC", "European Championship"],
+  ["PD", "La Liga"], ["BL1", "Bundesliga"], ["SA", "Serie A"], ["FL1", "Ligue 1"], ["DED", "Eredivisie"], ["PPL", "Primeira Liga"], ["BSA", "Brasileirão"],
+];

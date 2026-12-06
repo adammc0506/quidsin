@@ -4,19 +4,20 @@
 
 import { HttpError, body, chunks, cleanText, hashToken, inserts, json, newReference, newToken, now, refPattern, uid } from "./http";
 import { isGoals, table } from "./predlogic";
+import { COMPETITIONS, primeLeague, type FeedEnv } from "./feed";
 import { expiryFor, extend, isExpired, parseRetention } from "./retention";
 
-export interface PredEnv {
+export interface PredEnv extends FeedEnv {
   PRED: D1Database;
 }
 
 const REF_RE = refPattern("PL");
 const TOKEN_RE = /^[0-9a-z]{32}$/;
-const MAX_MATCHES = 400;
+const MAX_MATCHES = 500;
 const MAX_PLAYERS = 200;
 
-type LeagueRow = { id: string; reference: string; name: string; about: string; exact_points: number; result_points: number; created_at: string; expires_at: string; extended: number };
-const COLS = "id, reference, name, about, exact_points, result_points, created_at, expires_at, extended";
+type LeagueRow = { id: string; reference: string; name: string; about: string; exact_points: number; result_points: number; comp: string | null; created_at: string; expires_at: string; extended: number };
+const COLS = "id, reference, name, about, exact_points, result_points, comp, created_at, expires_at, extended";
 type MatchRow = { id: string; home: string; away: string; kickoff: string; home_goals: number | null; away_goals: number | null };
 
 function live(l: LeagueRow | null, missing = "Prediction league not found"): LeagueRow {
@@ -42,6 +43,7 @@ async function view(env: PredEnv, l: LeagueRow, role: "public" | "admin" | "me",
   const open = new Set(matches.filter((m) => started(m, t)).map((m) => m.id));
   const out: Record<string, unknown> = {
     reference: l.reference, name: l.name, about: l.about, exactPoints: l.exact_points, resultPoints: l.result_points, expiresAt: l.expires_at,
+    comp: l.comp, compName: l.comp ? COMPETITIONS[l.comp] ?? l.comp : null,
     matches: matches.map((m) => ({ id: m.id, home: m.home, away: m.away, kickoff: m.kickoff, homeGoals: m.home_goals, awayGoals: m.away_goals, locked: open.has(m.id) })),
     players,
     table: table(players, matches, picks, l.exact_points, l.result_points),
@@ -74,6 +76,9 @@ async function create(env: PredEnv, req: Request) {
   const matches = b.matches.map((m, i) => cleanMatch(m, i + 1));
   const retention = parseRetention(b.retentionDays);
   if (!retention) throw new HttpError(400, "Leagues can be kept for 30 or 90 days");
+  const comp = typeof b.comp === "string" && b.comp ? b.comp : null;
+  if (comp && !COMPETITIONS[comp]) throw new HttpError(400, "That competition isn't available");
+  if (comp && !env.FD_TOKEN) throw new HttpError(503, "Automatic fixtures aren't switched on yet. Add your fixtures by hand for now.");
   const id = uid(), created = now(), adminToken = newToken(), adminHash = await hashToken(adminToken);
   const expires = new Date(expiryFor(Date.parse(created), retention)).toISOString();
   const db = env.PRED;
@@ -81,10 +86,14 @@ async function create(env: PredEnv, req: Request) {
     const reference = newReference("PL");
     try {
       await db.batch([
-        db.prepare("INSERT INTO pred_leagues (id, reference, name, about, exact_points, result_points, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind(id, reference, name, about, exact, result, adminHash, created, expires),
+        db.prepare("INSERT INTO pred_leagues (id, reference, name, about, exact_points, result_points, comp, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(id, reference, name, about, exact, result, comp, adminHash, created, expires),
         ...inserts(db, "INSERT INTO pred_matches (id, league_id, home, away, kickoff)", 5, matches.map((m) => [uid(), id, m.home, m.away, m.kickoff])),
       ]);
+      // Fill the fixtures now so the organiser sees them straight away. A feed problem never stops the league being made.
+      if (comp) {
+        try { await primeLeague(env, id, comp); } catch (e) { console.error("prime", e); }
+      }
       return json({ reference, adminToken }, 201);
     } catch (e) {
       if (!String(e).includes("UNIQUE")) throw e;

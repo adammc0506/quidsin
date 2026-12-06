@@ -254,7 +254,7 @@ GUIDES = [
  "Score prediction league for friends and the office",
  "A prediction league keeps a group chat going all season. Everyone guesses the scores, the table settles the arguments, and nobody has to keep a spreadsheet.",
  [("How it works",
-   [("ol",["The organiser adds the fixtures and kick-off times. Add a round at a time or the whole lot at once.","Everyone opens the link, joins with their name and predicts the scores.","Predictions lock at kick-off. Until then, nobody can see anyone else's picks.","The organiser enters each result and the table updates for everyone."])]),
+   [("ol",["Pick a competition, such as the Premier League, Championship, Champions League or World Cup, and fixtures are added as they come up. Or add your own fixtures for any sport.","Everyone opens the link, joins with their name and predicts the scores.","Predictions lock at kick-off. Until then, nobody can see anyone else's picks.","Results fill in shortly after full time (or the organiser types them in) and the table updates for everyone."])]),
   ("Scoring",
    ["By default an exact score is worth 3 points and the right result (the right winner, or a draw) is worth 1. You can change both when you set it up. The table is ordered by points, then by exact scores."]),
   ("Ideas",

@@ -59,10 +59,21 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         env:
           VITE_API_URL: /
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
         run: |
           npm run build
           if ! npx wrangler deploy > deploy.log 2>&1; then
             echo "::error title=Deploy failed::$(tail -c 1500 deploy.log | tr '\n' ' ')"; exit 1
+          fi
+          # Automatic fixtures for Predictions: football-data.org token, kept as a Worker secret.
+          if [ -n "$FOOTBALL_DATA_TOKEN" ]; then
+            if printf '%s' "$FOOTBALL_DATA_TOKEN" | npx wrangler secret put FD_TOKEN > secret.log 2>&1; then
+              echo "::notice title=Fixtures feed::football-data.org token set"
+            else
+              echo "::warning title=Fixtures feed::Couldn't set the token: $(tail -c 400 secret.log | tr '\n' ' ')"
+            fi
+          else
+            echo "::warning title=Fixtures feed::Add the FOOTBALL_DATA_TOKEN secret in GitHub to switch on automatic fixtures"
           fi
           cat deploy.log
           echo "::notice title=Deployed::$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)"

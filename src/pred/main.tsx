@@ -5,7 +5,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent }
 import { createRoot } from "react-dom/client";
 import { QrToggle, FundPromo } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
-import { adminLink, api, copy, kickoffText, leagueLink, meLink, mine, normaliseRef, shareOrCopy, type League, type Match } from "./api";
+import { COMPETITIONS, adminLink, api, copy, kickoffText, leagueLink, meLink, mine, normaliseRef, shareOrCopy, type League, type Match } from "./api";
 
 const NAME = "Predictions";
 
@@ -67,6 +67,8 @@ function NewLeague() {
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [rows, setRows] = useState<Row[]>([blank(), blank()]);
+  const [comp, setComp] = useState("PL");
+  const [auto, setAuto] = useState(true);
   const [exact, setExact] = useState(3);
   const [result, setResult] = useState(1);
   const [long, setLong] = useState(true);
@@ -76,12 +78,12 @@ function NewLeague() {
     e.preventDefault();
     setErr("");
     if (!name.trim()) return setErr("Give the league a name.");
-    const ms = toMatches(rows);
+    const ms = auto ? [] : toMatches(rows);
     if (ms.some((m) => !m.home || !m.away)) return setErr("Each fixture needs both teams.");
     if (ms.some((m) => !m.kickoff)) return setErr("Each fixture needs a kick-off date and time.");
     setBusy(true);
     try {
-      const r = await api.create({ name: name.trim(), about: about.trim(), exactPoints: exact, resultPoints: result, matches: ms, retentionDays: long ? 90 : 30 });
+      const r = await api.create({ name: name.trim(), about: about.trim(), exactPoints: exact, resultPoints: result, matches: ms, comp: auto ? comp : null, retentionDays: long ? 90 : 30 });
       mine.save({ ref: r.reference, name: name.trim(), admin: r.adminToken });
       go(`/admin/${r.adminToken}?new`);
     } catch (x) {
@@ -101,8 +103,27 @@ function NewLeague() {
           <span>Notes (optional)</span>
           <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={400} placeholder="Bragging rights only" />
         </label>
-        <FixtureRows rows={rows} setRows={setRows} />
-        <small className="muted">You can add more fixtures later, round by round.</small>
+        <fieldset className="field">
+          <legend>Fixtures</legend>
+          <div className="seg" role="radiogroup" aria-label="Fixtures">
+            <label className={auto ? "on" : ""}><input type="radio" checked={auto} onChange={() => setAuto(true)} />Fill automatically</label>
+            <label className={!auto ? "on" : ""}><input type="radio" checked={!auto} onChange={() => setAuto(false)} />Add my own</label>
+          </div>
+        </fieldset>
+        {auto ? (
+          <label className="field">
+            <span>Competition</span>
+            <select value={comp} onChange={(e) => setComp(e.target.value)}>
+              {COMPETITIONS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+            </select>
+            <small className="muted">Fixtures for the coming week or so are added as they come up, kick-off changes are followed, and results fill in shortly after full time. You can still add your own or correct a score.</small>
+          </label>
+        ) : (
+          <>
+            <FixtureRows rows={rows} setRows={setRows} />
+            <small className="muted">You can add more fixtures later, round by round.</small>
+          </>
+        )}
         <div className="pair">
           <label className="field">
             <span>Exact score</span>
@@ -156,7 +177,7 @@ function Fixtures({ l, guess, setGuess, admin }: { l: League; guess?: Guess; set
   return (
     <section className="stack">
       <h2 className="h2">Fixtures</h2>
-      {!l.matches.length && <p className="muted">No fixtures yet.</p>}
+      {!l.matches.length && <p className="muted">{l.comp ? "No fixtures in the next week or so yet. They appear here by themselves." : "No fixtures yet."}</p>}
       <ul className="fixtures">
         {list.map((m) => {
           const mineP = l.picks.find((k) => k.matchId === m.id && k.playerId === l.meId);
@@ -192,6 +213,7 @@ function Fixtures({ l, guess, setGuess, admin }: { l: League; guess?: Guess; set
           );
         })}
       </ul>
+      {l.comp && <p className="muted small">Football data provided by the Football-Data.org API.</p>}
       {!admin && done.length > 3 && (
         <button className="link" onClick={() => setShowPast(!showPast)}>{showPast ? "Hide older results" : `Show all ${done.length} results`}</button>
       )}
@@ -266,7 +288,7 @@ function Head({ l }: { l: League }) {
     <header className="pl-head">
       <h1>{l.name}</h1>
       {l.about && <p>{l.about}</p>}
-      <p className="small">{l.exactPoints} points for an exact score, {l.resultPoints} for the right result.</p>
+      <p className="small">{l.compName ? `${l.compName}, fixtures and results filled automatically. ` : ""}{l.exactPoints} points for an exact score, {l.resultPoints} for the right result.</p>
     </header>
   );
 }
@@ -378,7 +400,7 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
             <button className="btn primary" onClick={addFixtures}>Add fixtures</button>
           </div>
         ) : (
-          <button className="btn" onClick={() => setAdding(true)}>Add fixtures</button>
+          <button className="btn" onClick={() => setAdding(true)}>{l.comp ? "Add your own fixture" : "Add fixtures"}</button>
         )}
         <Fixtures
           l={l}
