@@ -1,7 +1,7 @@
 -- Tab & Tally Whip-round. Tracks who has chipped in. It never holds or moves money,
 -- and never stores bank details (the "how to pay" note is checked for account numbers).
 
-CREATE TABLE pots (
+CREATE TABLE whip_pots (
   id TEXT PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,      -- WR-XXXX-XXXX
   name TEXT NOT NULL,
@@ -18,14 +18,14 @@ CREATE TABLE pots (
   extended INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE entries (
+CREATE TABLE whip_entries (
   id TEXT PRIMARY KEY,
-  pot_id TEXT NOT NULL REFERENCES pots(id),
+  pot_id TEXT NOT NULL REFERENCES whip_pots(id),
   name TEXT NOT NULL,
   amount_pence INTEGER NOT NULL,
   confirmed INTEGER NOT NULL DEFAULT 0, -- organiser has received it
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX entries_pot ON entries(pot_id);
-CREATE INDEX pots_expires ON pots(expires_at);
+CREATE INDEX whip_entries_pot ON whip_entries(pot_id);
+CREATE INDEX whip_pots_expires ON whip_pots(expires_at);

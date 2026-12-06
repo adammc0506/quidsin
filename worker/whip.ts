@@ -61,7 +61,7 @@ function optionalText(v: unknown, field: string, max: number): string {
 async function view(env: WhipEnv, p: PotRow, asOrganiser: boolean) {
   const rows = (
     await env.WHIP.prepare(
-      "SELECT id, name, amount_pence, confirmed, created_at FROM entries WHERE pot_id = ? ORDER BY created_at",
+      "SELECT id, name, amount_pence, confirmed, created_at FROM whip_entries WHERE pot_id = ? ORDER BY created_at",
     )
       .bind(p.id)
       .all<EntryRow>()
@@ -121,7 +121,7 @@ async function createPot(env: WhipEnv, req: Request) {
     const reference = newReference("WR");
     try {
       await env.WHIP.prepare(
-        `INSERT INTO pots (id, reference, name, about, suggested_pence, target_pence, closes_on, how_to_pay, show_amounts, admin_hash, created_at, expires_at)
+        `INSERT INTO whip_pots (id, reference, name, about, suggested_pence, target_pence, closes_on, how_to_pay, show_amounts, admin_hash, created_at, expires_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
         .bind(id, reference, name, about, suggested, target, closesOn, howToPay, b.showAmounts === true ? 1 : 0, adminHash, created, expires)
@@ -137,7 +137,7 @@ async function createPot(env: WhipEnv, req: Request) {
 // ---------- everyone ----------
 
 async function potByRef(env: WhipEnv, ref: string) {
-  return live(await env.WHIP.prepare(`SELECT ${POT_COLS} FROM pots WHERE reference = ?`).bind(ref).first<PotRow>());
+  return live(await env.WHIP.prepare(`SELECT ${POT_COLS} FROM whip_pots WHERE reference = ?`).bind(ref).first<PotRow>());
 }
 
 async function getPot(env: WhipEnv, ref: string) {
@@ -151,10 +151,10 @@ async function addEntry(env: WhipEnv, ref: string, req: Request) {
   const name = cleanText(b.name, "Your name", 40);
   const amount = optionalPence(b.amountPence, "Amount");
   if (!amount) throw new HttpError(400, "Enter how much you chipped in");
-  const n = await env.WHIP.prepare("SELECT COUNT(*) AS n FROM entries WHERE pot_id = ?").bind(p.id).first<{ n: number }>();
+  const n = await env.WHIP.prepare("SELECT COUNT(*) AS n FROM whip_entries WHERE pot_id = ?").bind(p.id).first<{ n: number }>();
   if ((n?.n ?? 0) >= MAX_ENTRIES) throw new HttpError(409, "This whip-round has reached its limit of 200 contributions");
   const id = uid();
-  await env.WHIP.prepare("INSERT INTO entries (id, pot_id, name, amount_pence, created_at) VALUES (?, ?, ?, ?, ?)")
+  await env.WHIP.prepare("INSERT INTO whip_entries (id, pot_id, name, amount_pence, created_at) VALUES (?, ?, ?, ?, ?)")
     .bind(id, p.id, name, amount, now())
     .run();
   return json({ id }, 201);
@@ -164,7 +164,7 @@ async function addEntry(env: WhipEnv, ref: string, req: Request) {
 
 async function potByAdmin(env: WhipEnv, token: string) {
   return live(
-    await env.WHIP.prepare(`SELECT ${POT_COLS} FROM pots WHERE admin_hash = ?`).bind(await hashToken(token)).first<PotRow>(),
+    await env.WHIP.prepare(`SELECT ${POT_COLS} FROM whip_pots WHERE admin_hash = ?`).bind(await hashToken(token)).first<PotRow>(),
     "This organiser link isn't valid",
   );
 }
@@ -181,7 +181,7 @@ async function setConfirmed(env: WhipEnv, token: string, entryId: string, req: R
   const p = await potByAdmin(env, token);
   const b = await body(req);
   if (typeof b.confirmed !== "boolean") throw new HttpError(400, "confirmed must be true or false");
-  const r = await env.WHIP.prepare("UPDATE entries SET confirmed = ? WHERE id = ? AND pot_id = ?")
+  const r = await env.WHIP.prepare("UPDATE whip_entries SET confirmed = ? WHERE id = ? AND pot_id = ?")
     .bind(b.confirmed ? 1 : 0, entryId, p.id)
     .run();
   if (r.meta.changes !== 1) throw new HttpError(404, "Contribution not found");
@@ -190,7 +190,7 @@ async function setConfirmed(env: WhipEnv, token: string, entryId: string, req: R
 
 async function deleteEntry(env: WhipEnv, token: string, entryId: string) {
   const p = await potByAdmin(env, token);
-  const r = await env.WHIP.prepare("DELETE FROM entries WHERE id = ? AND pot_id = ?").bind(entryId, p.id).run();
+  const r = await env.WHIP.prepare("DELETE FROM whip_entries WHERE id = ? AND pot_id = ?").bind(entryId, p.id).run();
   if (r.meta.changes !== 1) throw new HttpError(404, "Contribution not found");
   return json({ ok: true });
 }
@@ -199,7 +199,7 @@ async function setClosed(env: WhipEnv, token: string, req: Request) {
   const p = await potByAdmin(env, token);
   const b = await body(req);
   if (typeof b.closed !== "boolean") throw new HttpError(400, "closed must be true or false");
-  await env.WHIP.prepare("UPDATE pots SET closed = ? WHERE id = ?").bind(b.closed ? 1 : 0, p.id).run();
+  await env.WHIP.prepare("UPDATE whip_pots SET closed = ? WHERE id = ?").bind(b.closed ? 1 : 0, p.id).run();
   return json({ closed: b.closed });
 }
 
@@ -208,7 +208,7 @@ async function extendPot(env: WhipEnv, token: string) {
   const r = extend(Date.parse(p.created_at), Date.parse(p.expires_at), p.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.WHIP.prepare("UPDATE pots SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, p.id).run();
+  await env.WHIP.prepare("UPDATE whip_pots SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, p.id).run();
   return json({ expiresAt });
 }
 
@@ -243,8 +243,8 @@ export async function handleWhip(req: Request, env: WhipEnv, path: string[]): Pr
 export async function purgeWhip(env: WhipEnv): Promise<number> {
   const t = now();
   const r = await env.WHIP.batch([
-    env.WHIP.prepare("DELETE FROM entries WHERE pot_id IN (SELECT id FROM pots WHERE expires_at < ?)").bind(t),
-    env.WHIP.prepare("DELETE FROM pots WHERE expires_at < ?").bind(t),
+    env.WHIP.prepare("DELETE FROM whip_entries WHERE pot_id IN (SELECT id FROM whip_pots WHERE expires_at < ?)").bind(t),
+    env.WHIP.prepare("DELETE FROM whip_pots WHERE expires_at < ?").bind(t),
   ]);
   return r[1].meta.changes;
 }

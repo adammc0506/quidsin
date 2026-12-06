@@ -26,12 +26,18 @@ migrations_dir = "migrations"
 # Several bindings point at the same database; that keeps each tool's code unchanged apart from table names.
 # New tools join one of these rather than taking a database of their own (the free plan allows 10).
 
-# Whip-round keeps its own database for now; it becomes the "lists" database when sign-up sheets arrive.
+# Lists: Whip-round, Sign-up sheet, Find a date, Gift list. Created 6 Dec 2026 (Western Europe).
 [[d1_databases]]
 binding = "WHIP"
-database_name = "whip"
-database_id = "f305ccaf-a13c-4606-80fb-8a89ea0f190e"
-migrations_dir = "migrations-whip"
+database_name = "lists"
+database_id = "8b7b44fa-b9ee-4b2f-84bb-5ab86bdb78c6"
+migrations_dir = "migrations-lists"
+
+[[d1_databases]]
+binding = "LISTS"
+database_name = "lists"
+database_id = "8b7b44fa-b9ee-4b2f-84bb-5ab86bdb78c6"
+migrations_dir = "migrations-lists"
 
 # Scores: Tally, Killer Pool, Quiz, League. Created 6 Dec 2026 (Western Europe).
 [[d1_databases]]

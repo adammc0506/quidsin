@@ -23,7 +23,7 @@ Tools share D1 databases by kind (the free plan allows 10 per account), with tab
 | Database | Tools | Migrations |
 |---|---|---|
 | `quidsin` | QuidsIn | `migrations/` |
-| `whip` | Whip-round (becomes `lists` with sign-up sheets) | `migrations-whip/` |
+| `lists` | Whip-round (`whip_*`), Sign-up sheet, Find a date, Gift list (`lists_*`) | `migrations-lists/` |
 | `scores` | Tally, Killer Pool, Quiz, League (`tally_*`, `killer_*`, `quiz_*`, `league_*`) | `migrations-scores/` |
 | `draws` | Secret Santa, Sweepstake (`santa_*`, `sweep_*`) | `migrations-draws/` |
 | `predict` | Football Predict (separate Worker) | `predict/migrations/` |
@@ -34,7 +34,7 @@ Each tool keeps its own binding (`TALLY`, `QUIZ` ...); several bindings point at
 
 ```bash
 npm install
-for db in quidsin whip scores draws; do npx wrangler d1 migrations apply $db --local; done
+for db in quidsin lists scores draws; do npx wrangler d1 migrations apply $db --local; done
 npm run build && npx wrangler dev   # site + API on http://localhost:8787
 npm run dev                          # or: UI only, demo mode
 npm test                      # money and reference logic tests
