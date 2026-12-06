@@ -47,7 +47,7 @@ function live(d: DrawRow | null, missing = "Draw not found"): DrawRow {
 
 async function people(env: SantaEnv, drawId: string): Promise<PersonRow[]> {
   const r = await env.SANTA.prepare(
-    "SELECT id, name, claim_hash IS NOT NULL AS claimed FROM participants WHERE draw_id = ? ORDER BY position",
+    "SELECT id, name, claim_hash IS NOT NULL AS claimed FROM santa_participants WHERE draw_id = ? ORDER BY position",
   )
     .bind(drawId)
     .all<PersonRow>();
@@ -124,11 +124,11 @@ async function createDraw(env: SantaEnv, req: Request) {
     try {
       await env.SANTA.batch([
         env.SANTA.prepare(
-          "INSERT INTO draws (id, reference, name, budget_pence, exchange_date, admin_hash, created_at, expires_at, wishlists, organiser_sees) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO santa_draws (id, reference, name, budget_pence, exchange_date, admin_hash, created_at, expires_at, wishlists, organiser_sees) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).bind(did, reference, name, budget, date, adminHash, created, expires, wishlists, organiserSees),
         ...members.map((m, i) =>
           env.SANTA.prepare(
-            "INSERT INTO participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO santa_participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)",
           ).bind(ids[i], did, m, i, ids[givesTo[i]]),
         ),
       ]);
@@ -143,22 +143,22 @@ async function createDraw(env: SantaEnv, req: Request) {
 // ---------- everyone: view names, claim yours ----------
 
 async function getDraw(env: SantaEnv, ref: string) {
-  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM draws WHERE reference = ?`).bind(ref).first<DrawRow>());
+  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM santa_draws WHERE reference = ?`).bind(ref).first<DrawRow>());
   return json(await publicView(env, d));
 }
 
 async function claim(env: SantaEnv, ref: string, req: Request) {
-  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM draws WHERE reference = ?`).bind(ref).first<DrawRow>());
+  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM santa_draws WHERE reference = ?`).bind(ref).first<DrawRow>());
   const b = await body(req);
   if (typeof b.personId !== "string") throw new HttpError(400, "Choose your name");
   const token = newToken();
   const r = await env.SANTA.prepare(
-    "UPDATE participants SET claim_hash = ?, claimed_at = ? WHERE id = ? AND draw_id = ? AND claim_hash IS NULL",
+    "UPDATE santa_participants SET claim_hash = ?, claimed_at = ? WHERE id = ? AND draw_id = ? AND claim_hash IS NULL",
   )
     .bind(await hashToken(token), now(), b.personId, d.id)
     .run();
   if (r.meta.changes !== 1) {
-    const exists = await env.SANTA.prepare("SELECT 1 FROM participants WHERE id = ? AND draw_id = ?").bind(b.personId, d.id).first();
+    const exists = await env.SANTA.prepare("SELECT 1 FROM santa_participants WHERE id = ? AND draw_id = ?").bind(b.personId, d.id).first();
     if (!exists) throw new HttpError(404, "That name isn't in this draw");
     throw new HttpError(409, "That name has already been opened on another phone. Ask the organiser to free it if this is you.");
   }
@@ -169,21 +169,21 @@ async function claim(env: SantaEnv, ref: string, req: Request) {
 
 async function personByToken(env: SantaEnv, token: string) {
   const p = await env.SANTA.prepare(
-    "SELECT id, draw_id, name, gives_to, wishlist FROM participants WHERE claim_hash = ?",
+    "SELECT id, draw_id, name, gives_to, wishlist FROM santa_participants WHERE claim_hash = ?",
   )
     .bind(await hashToken(token))
     .first<{ id: string; draw_id: string; name: string; gives_to: string; wishlist: string }>();
   if (!p) throw new HttpError(404, "This private link isn't valid any more. Open the group link and choose your name again.");
-  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM draws WHERE id = ?`).bind(p.draw_id).first<DrawRow>());
+  const d = live(await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM santa_draws WHERE id = ?`).bind(p.draw_id).first<DrawRow>());
   return { p, d };
 }
 
 async function getMe(env: SantaEnv, token: string) {
   const { p, d } = await personByToken(env, token);
-  const to = await env.SANTA.prepare("SELECT name, wishlist FROM participants WHERE id = ?")
+  const to = await env.SANTA.prepare("SELECT name, wishlist FROM santa_participants WHERE id = ?")
     .bind(p.gives_to)
     .first<{ name: string; wishlist: string }>();
-  const changed = await env.SANTA.prepare("UPDATE participants SET match_changed = 0 WHERE id = ? AND match_changed = 1").bind(p.id).run();
+  const changed = await env.SANTA.prepare("UPDATE santa_participants SET match_changed = 0 WHERE id = ? AND match_changed = 1").bind(p.id).run();
   return json({
     draw: await publicView(env, d),
     matchChanged: changed.meta.changes === 1,
@@ -199,7 +199,7 @@ async function setWishlist(env: SantaEnv, token: string, req: Request) {
   if (typeof b.wishlist !== "string") throw new HttpError(400, "Wishlist must be text");
   const w = b.wishlist.replace(/\r\n/g, "\n").trim();
   if (w.length > MAX_WISHLIST) throw new HttpError(400, `Wishlist is too long (max ${MAX_WISHLIST} characters)`);
-  await env.SANTA.prepare("UPDATE participants SET wishlist = ? WHERE id = ?").bind(w, p.id).run();
+  await env.SANTA.prepare("UPDATE santa_participants SET wishlist = ? WHERE id = ?").bind(w, p.id).run();
   return json({ wishlist: w });
 }
 
@@ -207,7 +207,7 @@ async function setWishlist(env: SantaEnv, token: string, req: Request) {
 
 async function drawByAdmin(env: SantaEnv, token: string) {
   return live(
-    await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM draws WHERE admin_hash = ?`).bind(await hashToken(token)).first<DrawRow>(),
+    await env.SANTA.prepare(`SELECT ${DRAW_COLS} FROM santa_draws WHERE admin_hash = ?`).bind(await hashToken(token)).first<DrawRow>(),
     "This organiser link isn't valid",
   );
 }
@@ -216,7 +216,7 @@ async function adminView(env: SantaEnv, d: DrawRow) {
   const out: Record<string, unknown> = { ...(await publicView(env, d)), canExtend: canExtend(d) };
   if (d.organiser_sees === 1) {
     const r = await env.SANTA.prepare(
-      "SELECT g.name AS giver, r.name AS receiver FROM participants g JOIN participants r ON r.id = g.gives_to WHERE g.draw_id = ? ORDER BY g.position",
+      "SELECT g.name AS giver, r.name AS receiver FROM santa_participants g JOIN santa_participants r ON r.id = g.gives_to WHERE g.draw_id = ? ORDER BY g.position",
     ).bind(d.id).all<{ giver: string; receiver: string }>();
     out.pairs = r.results;
   }
@@ -231,13 +231,13 @@ async function getAdmin(env: SantaEnv, token: string) {
 
 type Link = { id: string; name: string; gives_to: string; claimed: number };
 const links = async (env: SantaEnv, drawId: string) =>
-  (await env.SANTA.prepare("SELECT id, name, gives_to, claim_hash IS NOT NULL AS claimed FROM participants WHERE draw_id = ? ORDER BY position").bind(drawId).all<Link>()).results;
+  (await env.SANTA.prepare("SELECT id, name, gives_to, claim_hash IS NOT NULL AS claimed FROM santa_participants WHERE draw_id = ? ORDER BY position").bind(drawId).all<Link>()).results;
 
 /** Saves new matches; anyone who had already opened theirs and now has a different person is flagged. */
 async function saveMatches(env: SantaEnv, before: Link[], next: Map<string, string>) {
   const stmts = before
     .filter((p) => next.has(p.id) && next.get(p.id) !== p.gives_to)
-    .map((p) => env.SANTA.prepare("UPDATE participants SET gives_to = ?, match_changed = ? WHERE id = ?").bind(next.get(p.id)!, p.claimed ? 1 : 0, p.id));
+    .map((p) => env.SANTA.prepare("UPDATE santa_participants SET gives_to = ?, match_changed = ? WHERE id = ?").bind(next.get(p.id)!, p.claimed ? 1 : 0, p.id));
   if (stmts.length) await env.SANTA.batch(stmts);
   return before.filter((p) => p.claimed && next.has(p.id) && next.get(p.id) !== p.gives_to).length;
 }
@@ -255,7 +255,7 @@ async function addPerson(env: SantaEnv, token: string, req: Request) {
   const x = pick(unopened.length ? unopened : all);
   const id = uid();
   const pos = all.length;
-  await env.SANTA.prepare("INSERT INTO participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)").bind(id, d.id, name, pos, x.gives_to).run();
+  await env.SANTA.prepare("INSERT INTO santa_participants (id, draw_id, name, position, gives_to) VALUES (?, ?, ?, ?, ?)").bind(id, d.id, name, pos, x.gives_to).run();
   const told = await saveMatches(env, all, new Map([[x.id, id]]));
   return json({ ok: true, changedOpened: told });
 }
@@ -270,7 +270,7 @@ async function removePerson(env: SantaEnv, token: string, id: string) {
   // The person buying for them takes over their person. If that would make two people simply swap, redo the draw instead.
   if (giver.id === p.gives_to || all.find((x) => x.id === p.gives_to)!.gives_to === giver.id)
     throw new HttpError(409, "Removing them would leave two people buying for each other. Redo the whole draw instead.");
-  await env.SANTA.prepare("DELETE FROM participants WHERE id = ? AND draw_id = ?").bind(id, d.id).run();
+  await env.SANTA.prepare("DELETE FROM santa_participants WHERE id = ? AND draw_id = ?").bind(id, d.id).run();
   const told = await saveMatches(env, all, new Map([[giver.id, p.gives_to]]));
   return json({ ok: true, changedOpened: told });
 }
@@ -279,7 +279,7 @@ async function renamePerson(env: SantaEnv, token: string, id: string, req: Reque
   const d = await drawByAdmin(env, token);
   const name = cleanText((await body(req)).name, "Name", 40);
   try {
-    const r = await env.SANTA.prepare("UPDATE participants SET name = ? WHERE id = ? AND draw_id = ?").bind(name, id, d.id).run();
+    const r = await env.SANTA.prepare("UPDATE santa_participants SET name = ? WHERE id = ? AND draw_id = ?").bind(name, id, d.id).run();
     if (r.meta.changes !== 1) throw new HttpError(404, "That name isn't in this draw");
   } catch (e) {
     if (String(e).includes("UNIQUE")) throw new HttpError(409, "Someone already has that name");
@@ -312,7 +312,7 @@ async function release(env: SantaEnv, token: string, req: Request) {
   const b = await body(req);
   if (typeof b.personId !== "string") throw new HttpError(400, "Choose a name to free");
   const r = await env.SANTA.prepare(
-    "UPDATE participants SET claim_hash = NULL, claimed_at = NULL WHERE id = ? AND draw_id = ?",
+    "UPDATE santa_participants SET claim_hash = NULL, claimed_at = NULL WHERE id = ? AND draw_id = ?",
   )
     .bind(b.personId, d.id)
     .run();
@@ -325,7 +325,7 @@ async function extendDraw(env: SantaEnv, token: string) {
   const r = extend(Date.parse(d.created_at), Date.parse(d.expires_at), d.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.SANTA.prepare("UPDATE draws SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, d.id).run();
+  await env.SANTA.prepare("UPDATE santa_draws SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, d.id).run();
   return json({ expiresAt });
 }
 
@@ -364,8 +364,8 @@ export async function handleSanta(req: Request, env: SantaEnv, path: string[]): 
 export async function purgeSanta(env: SantaEnv): Promise<number> {
   const t = now();
   const r = await env.SANTA.batch([
-    env.SANTA.prepare("DELETE FROM participants WHERE draw_id IN (SELECT id FROM draws WHERE expires_at < ?)").bind(t),
-    env.SANTA.prepare("DELETE FROM draws WHERE expires_at < ?").bind(t),
+    env.SANTA.prepare("DELETE FROM santa_participants WHERE draw_id IN (SELECT id FROM santa_draws WHERE expires_at < ?)").bind(t),
+    env.SANTA.prepare("DELETE FROM santa_draws WHERE expires_at < ?").bind(t),
   ]);
   return r[1].meta.changes;
 }

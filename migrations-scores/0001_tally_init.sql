@@ -1,6 +1,6 @@
 -- Tab & Tally score keeper. Scores are an append-only list of point changes per player.
 
-CREATE TABLE boards (
+CREATE TABLE tally_boards (
   id TEXT PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,      -- TL-XXXX-XXXX, shared so others can watch
   name TEXT NOT NULL,
@@ -11,22 +11,22 @@ CREATE TABLE boards (
   extended INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE players (
+CREATE TABLE tally_players (
   id TEXT PRIMARY KEY,
-  board_id TEXT NOT NULL REFERENCES boards(id),
+  board_id TEXT NOT NULL REFERENCES tally_boards(id),
   name TEXT NOT NULL COLLATE NOCASE,   -- "Di" and "di" count as the same player
   position INTEGER NOT NULL,
   UNIQUE (board_id, name)
 );
 
-CREATE TABLE scores (
+CREATE TABLE tally_scores (
   id TEXT PRIMARY KEY,
-  board_id TEXT NOT NULL REFERENCES boards(id),
-  player_id TEXT NOT NULL REFERENCES players(id),
+  board_id TEXT NOT NULL REFERENCES tally_boards(id),
+  player_id TEXT NOT NULL REFERENCES tally_players(id),
   points INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX players_board ON players(board_id);
-CREATE INDEX scores_board ON scores(board_id, created_at);
-CREATE INDEX boards_expires ON boards(expires_at);
+CREATE INDEX tally_players_board ON tally_players(board_id);
+CREATE INDEX tally_scores_board ON tally_scores(board_id, created_at);
+CREATE INDEX tally_boards_expires ON tally_boards(expires_at);

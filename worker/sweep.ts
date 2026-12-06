@@ -36,8 +36,8 @@ function live(s: SweepRow | null, missing = "Sweepstake not found"): SweepRow {
 }
 
 async function view(env: SweepEnv, s: SweepRow, admin: boolean) {
-  const entrants = await env.SWEEP.prepare("SELECT id, name FROM entrants WHERE sweep_id = ? ORDER BY position").bind(s.id).all<{ id: string; name: string }>();
-  const items = await env.SWEEP.prepare("SELECT id, label, status, entrant_id AS entrantId FROM items WHERE sweep_id = ? ORDER BY position")
+  const entrants = await env.SWEEP.prepare("SELECT id, name FROM sweep_entrants WHERE sweep_id = ? ORDER BY position").bind(s.id).all<{ id: string; name: string }>();
+  const items = await env.SWEEP.prepare("SELECT id, label, status, entrant_id AS entrantId FROM sweep_items WHERE sweep_id = ? ORDER BY position")
     .bind(s.id)
     .all<{ id: string; label: string; status: string; entrantId: string | null }>();
   const out: Record<string, unknown> = {
@@ -80,9 +80,9 @@ async function create(env: SweepEnv, req: Request) {
     const reference = newReference("SW");
     try {
       await env.SWEEP.batch([
-        env.SWEEP.prepare("INSERT INTO sweeps (id, reference, name, about, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, reference, name, about, adminHash, created, expires),
-        ...inserts(env.SWEEP, "entrants", "id, sweep_id, name, position", entrants.map((n, i) => [eIds[i], id, n, i])),
-        ...inserts(env.SWEEP, "items", "id, sweep_id, label, position, entrant_id", items.map((label, i) => [uid(), id, label, i, eIds[owner[i]]])),
+        env.SWEEP.prepare("INSERT INTO sweep_sweeps (id, reference, name, about, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, reference, name, about, adminHash, created, expires),
+        ...inserts(env.SWEEP, "sweep_entrants", "id, sweep_id, name, position", entrants.map((n, i) => [eIds[i], id, n, i])),
+        ...inserts(env.SWEEP, "sweep_items", "id, sweep_id, label, position, entrant_id", items.map((label, i) => [uid(), id, label, i, eIds[owner[i]]])),
       ]);
       return json({ reference, adminToken }, 201);
     } catch (e) {
@@ -93,14 +93,14 @@ async function create(env: SweepEnv, req: Request) {
 }
 
 async function byAdmin(env: SweepEnv, token: string) {
-  return live(await env.SWEEP.prepare(`SELECT ${COLS} FROM sweeps WHERE admin_hash = ?`).bind(await hashToken(token)).first<SweepRow>(), "This organiser link isn't valid");
+  return live(await env.SWEEP.prepare(`SELECT ${COLS} FROM sweep_sweeps WHERE admin_hash = ?`).bind(await hashToken(token)).first<SweepRow>(), "This organiser link isn't valid");
 }
 
 async function setStatus(env: SweepEnv, token: string, itemId: string, req: Request) {
   const s = await byAdmin(env, token);
   const x = await body(req);
   if (typeof x.status !== "string" || !STATUSES.includes(x.status)) throw new HttpError(400, "Status must be in, out or won");
-  const r = await env.SWEEP.prepare("UPDATE items SET status = ? WHERE id = ? AND sweep_id = ?").bind(x.status, itemId, s.id).run();
+  const r = await env.SWEEP.prepare("UPDATE sweep_items SET status = ? WHERE id = ? AND sweep_id = ?").bind(x.status, itemId, s.id).run();
   if (r.meta.changes !== 1) throw new HttpError(404, "That item isn't in this sweepstake");
   return view(env, s, true);
 }
@@ -110,7 +110,7 @@ async function extendIt(env: SweepEnv, token: string) {
   const r = extend(Date.parse(s.created_at), Date.parse(s.expires_at), s.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.SWEEP.prepare("UPDATE sweeps SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, s.id).run();
+  await env.SWEEP.prepare("UPDATE sweep_sweeps SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, s.id).run();
   return json({ expiresAt });
 }
 
@@ -125,7 +125,7 @@ export async function handleSweep(req: Request, env: SweepEnv, path: string[]): 
   if (kind === "sweeps") {
     const ref = decodeURIComponent(key).toUpperCase();
     if (!REF_RE.test(ref)) throw new HttpError(404, "Sweepstake not found");
-    if (!sub && m === "GET") return view(env, live(await env.SWEEP.prepare(`SELECT ${COLS} FROM sweeps WHERE reference = ?`).bind(ref).first<SweepRow>()), false);
+    if (!sub && m === "GET") return view(env, live(await env.SWEEP.prepare(`SELECT ${COLS} FROM sweep_sweeps WHERE reference = ?`).bind(ref).first<SweepRow>()), false);
   }
   if (kind === "admin") {
     const token = (key ?? "").toLowerCase();
@@ -140,9 +140,9 @@ export async function handleSweep(req: Request, env: SweepEnv, path: string[]): 
 export async function purgeSweep(env: SweepEnv): Promise<number> {
   const t = now();
   const r = await env.SWEEP.batch([
-    env.SWEEP.prepare("DELETE FROM items WHERE sweep_id IN (SELECT id FROM sweeps WHERE expires_at < ?)").bind(t),
-    env.SWEEP.prepare("DELETE FROM entrants WHERE sweep_id IN (SELECT id FROM sweeps WHERE expires_at < ?)").bind(t),
-    env.SWEEP.prepare("DELETE FROM sweeps WHERE expires_at < ?").bind(t),
+    env.SWEEP.prepare("DELETE FROM sweep_items WHERE sweep_id IN (SELECT id FROM sweep_sweeps WHERE expires_at < ?)").bind(t),
+    env.SWEEP.prepare("DELETE FROM sweep_entrants WHERE sweep_id IN (SELECT id FROM sweep_sweeps WHERE expires_at < ?)").bind(t),
+    env.SWEEP.prepare("DELETE FROM sweep_sweeps WHERE expires_at < ?").bind(t),
   ]);
   return r[2].meta.changes;
 }

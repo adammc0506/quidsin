@@ -27,9 +27,9 @@ function live(l: LeagueRow | null, missing = "League not found"): LeagueRow {
 type MatchRow = { id: string; homeId: string; awayId: string; homeScore: number | null; awayScore: number | null };
 
 async function view(env: LeagueEnv, l: LeagueRow, admin: boolean) {
-  const teams = await env.LEAGUE.prepare("SELECT id, name FROM teams WHERE league_id = ? ORDER BY position").bind(l.id).all<{ id: string; name: string }>();
+  const teams = await env.LEAGUE.prepare("SELECT id, name FROM league_teams WHERE league_id = ? ORDER BY position").bind(l.id).all<{ id: string; name: string }>();
   const matches = await env.LEAGUE.prepare(
-    "SELECT id, home_id AS homeId, away_id AS awayId, home_score AS homeScore, away_score AS awayScore FROM matches WHERE league_id = ? ORDER BY position",
+    "SELECT id, home_id AS homeId, away_id AS awayId, home_score AS homeScore, away_score AS awayScore FROM league_matches WHERE league_id = ? ORDER BY position",
   ).bind(l.id).all<MatchRow>();
   const results = matches.results.filter((m) => m.homeScore !== null && m.awayScore !== null).map((m) => ({
     homeId: m.homeId, awayId: m.awayId, homeScore: m.homeScore as number, awayScore: m.awayScore as number,
@@ -73,8 +73,8 @@ async function create(env: LeagueEnv, req: Request) {
     const reference = newReference("LG");
     try {
       await env.LEAGUE.batch([
-        env.LEAGUE.prepare("INSERT INTO leagues (id, reference, name, win_points, draw_points, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, reference, name, win, draw, adminHash, created, expires),
-        ...teams.map((t, i) => env.LEAGUE.prepare("INSERT INTO teams (id, league_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), id, t, i)),
+        env.LEAGUE.prepare("INSERT INTO league_leagues (id, reference, name, win_points, draw_points, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, reference, name, win, draw, adminHash, created, expires),
+        ...teams.map((t, i) => env.LEAGUE.prepare("INSERT INTO league_teams (id, league_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), id, t, i)),
       ]);
       return json({ reference, adminToken }, 201);
     } catch (e) {
@@ -85,7 +85,7 @@ async function create(env: LeagueEnv, req: Request) {
 }
 
 async function byAdmin(env: LeagueEnv, token: string) {
-  return live(await env.LEAGUE.prepare(`SELECT ${COLS} FROM leagues WHERE admin_hash = ?`).bind(await hashToken(token)).first<LeagueRow>(), "This organiser link isn't valid");
+  return live(await env.LEAGUE.prepare(`SELECT ${COLS} FROM league_leagues WHERE admin_hash = ?`).bind(await hashToken(token)).first<LeagueRow>(), "This organiser link isn't valid");
 }
 
 function score(v: unknown, field: string): number {
@@ -94,7 +94,7 @@ function score(v: unknown, field: string): number {
 }
 
 async function count(env: LeagueEnv, leagueId: string): Promise<{ n: number; pos: number }> {
-  return (await env.LEAGUE.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM matches WHERE league_id = ?").bind(leagueId).first<{ n: number; pos: number }>()) ?? { n: 0, pos: -1 };
+  return (await env.LEAGUE.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM league_matches WHERE league_id = ?").bind(leagueId).first<{ n: number; pos: number }>()) ?? { n: 0, pos: -1 };
 }
 
 /** Record a result for a new match between two teams, or add it as a played match. */
@@ -107,8 +107,8 @@ async function addMatch(env: LeagueEnv, token: string, req: Request) {
   const c = await count(env, l.id);
   if (c.n >= MAX_MATCHES) throw new HttpError(409, "This league is full");
   const r = await env.LEAGUE.prepare(
-    `INSERT INTO matches (id, league_id, home_id, away_id, home_score, away_score, position, played_at)
-     SELECT ?, ?, h.id, a.id, ?, ?, ?, ? FROM teams h, teams a WHERE h.id = ? AND h.league_id = ? AND a.id = ? AND a.league_id = ?`,
+    `INSERT INTO league_matches (id, league_id, home_id, away_id, home_score, away_score, position, played_at)
+     SELECT ?, ?, h.id, a.id, ?, ?, ?, ? FROM league_teams h, league_teams a WHERE h.id = ? AND h.league_id = ? AND a.id = ? AND a.league_id = ?`,
   ).bind(uid(), l.id, hs, as, c.pos + 1, now(), x.homeId, l.id, x.awayId, l.id).run();
   if (r.meta.changes !== 1) throw new HttpError(404, "Those teams aren't in this league");
   return view(env, l, true);
@@ -118,10 +118,10 @@ async function setResult(env: LeagueEnv, token: string, id: string, req: Request
   const l = await byAdmin(env, token);
   const x = await body(req);
   if (x.homeScore === null && x.awayScore === null) {
-    await env.LEAGUE.prepare("UPDATE matches SET home_score = NULL, away_score = NULL, played_at = NULL WHERE id = ? AND league_id = ?").bind(id, l.id).run();
+    await env.LEAGUE.prepare("UPDATE league_matches SET home_score = NULL, away_score = NULL, played_at = NULL WHERE id = ? AND league_id = ?").bind(id, l.id).run();
     return view(env, l, true);
   }
-  const r = await env.LEAGUE.prepare("UPDATE matches SET home_score = ?, away_score = ?, played_at = ? WHERE id = ? AND league_id = ?")
+  const r = await env.LEAGUE.prepare("UPDATE league_matches SET home_score = ?, away_score = ?, played_at = ? WHERE id = ? AND league_id = ?")
     .bind(score(x.homeScore, "Home score"), score(x.awayScore, "Away score"), now(), id, l.id).run();
   if (r.meta.changes !== 1) throw new HttpError(404, "That match isn't in this league");
   return view(env, l, true);
@@ -129,7 +129,7 @@ async function setResult(env: LeagueEnv, token: string, id: string, req: Request
 
 async function deleteMatch(env: LeagueEnv, token: string, id: string) {
   const l = await byAdmin(env, token);
-  await env.LEAGUE.prepare("DELETE FROM matches WHERE id = ? AND league_id = ?").bind(id, l.id).run();
+  await env.LEAGUE.prepare("DELETE FROM league_matches WHERE id = ? AND league_id = ?").bind(id, l.id).run();
   return view(env, l, true);
 }
 
@@ -137,13 +137,13 @@ async function makeFixtures(env: LeagueEnv, token: string, req: Request) {
   const l = await byAdmin(env, token);
   const x = await body(req);
   const legs = x.legs === 2 ? 2 : 1;
-  const teams = await env.LEAGUE.prepare("SELECT id FROM teams WHERE league_id = ? ORDER BY position").bind(l.id).all<{ id: string }>();
+  const teams = await env.LEAGUE.prepare("SELECT id FROM league_teams WHERE league_id = ? ORDER BY position").bind(l.id).all<{ id: string }>();
   const pairs = roundRobin(teams.results.length, legs);
   const c = await count(env, l.id);
   if (c.n + pairs.length > MAX_MATCHES) throw new HttpError(409, "That would be too many matches for one league");
   await env.LEAGUE.batch(
     pairs.map(([a, b], i) =>
-      env.LEAGUE.prepare("INSERT INTO matches (id, league_id, home_id, away_id, position) VALUES (?, ?, ?, ?, ?)").bind(uid(), l.id, teams.results[a].id, teams.results[b].id, c.pos + 1 + i),
+      env.LEAGUE.prepare("INSERT INTO league_matches (id, league_id, home_id, away_id, position) VALUES (?, ?, ?, ?, ?)").bind(uid(), l.id, teams.results[a].id, teams.results[b].id, c.pos + 1 + i),
     ),
   );
   return view(env, l, true);
@@ -152,10 +152,10 @@ async function makeFixtures(env: LeagueEnv, token: string, req: Request) {
 async function addTeam(env: LeagueEnv, token: string, req: Request) {
   const l = await byAdmin(env, token);
   const name = cleanText((await body(req)).name, "Team name", 40);
-  const c = await env.LEAGUE.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM teams WHERE league_id = ?").bind(l.id).first<{ n: number; pos: number }>();
+  const c = await env.LEAGUE.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM league_teams WHERE league_id = ?").bind(l.id).first<{ n: number; pos: number }>();
   if ((c?.n ?? 0) >= MAX_TEAMS) throw new HttpError(409, `A league holds up to ${MAX_TEAMS} teams`);
   try {
-    await env.LEAGUE.prepare("INSERT INTO teams (id, league_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), l.id, name, (c?.pos ?? -1) + 1).run();
+    await env.LEAGUE.prepare("INSERT INTO league_teams (id, league_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), l.id, name, (c?.pos ?? -1) + 1).run();
   } catch (e) {
     if (String(e).includes("UNIQUE")) throw new HttpError(409, "A team already has that name");
     throw e;
@@ -166,8 +166,8 @@ async function addTeam(env: LeagueEnv, token: string, req: Request) {
 async function removeTeam(env: LeagueEnv, token: string, id: string) {
   const l = await byAdmin(env, token);
   await env.LEAGUE.batch([
-    env.LEAGUE.prepare("DELETE FROM matches WHERE league_id = ? AND (home_id = ? OR away_id = ?)").bind(l.id, id, id),
-    env.LEAGUE.prepare("DELETE FROM teams WHERE id = ? AND league_id = ?").bind(id, l.id),
+    env.LEAGUE.prepare("DELETE FROM league_matches WHERE league_id = ? AND (home_id = ? OR away_id = ?)").bind(l.id, id, id),
+    env.LEAGUE.prepare("DELETE FROM league_teams WHERE id = ? AND league_id = ?").bind(id, l.id),
   ]);
   return view(env, l, true);
 }
@@ -177,7 +177,7 @@ async function extendIt(env: LeagueEnv, token: string) {
   const r = extend(Date.parse(l.created_at), Date.parse(l.expires_at), l.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.LEAGUE.prepare("UPDATE leagues SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, l.id).run();
+  await env.LEAGUE.prepare("UPDATE league_leagues SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, l.id).run();
   return json({ expiresAt });
 }
 
@@ -192,7 +192,7 @@ export async function handleLeague(req: Request, env: LeagueEnv, path: string[])
   if (kind === "leagues") {
     const ref = decodeURIComponent(key).toUpperCase();
     if (!REF_RE.test(ref)) throw new HttpError(404, "League not found");
-    if (!sub && m === "GET") return view(env, live(await env.LEAGUE.prepare(`SELECT ${COLS} FROM leagues WHERE reference = ?`).bind(ref).first<LeagueRow>()), false);
+    if (!sub && m === "GET") return view(env, live(await env.LEAGUE.prepare(`SELECT ${COLS} FROM league_leagues WHERE reference = ?`).bind(ref).first<LeagueRow>()), false);
   }
   if (kind === "admin") {
     const token = (key ?? "").toLowerCase();
@@ -211,11 +211,11 @@ export async function handleLeague(req: Request, env: LeagueEnv, path: string[])
 
 export async function purgeLeague(env: LeagueEnv): Promise<number> {
   const t = now();
-  const sub = "SELECT id FROM leagues WHERE expires_at < ?";
+  const sub = "SELECT id FROM league_leagues WHERE expires_at < ?";
   const r = await env.LEAGUE.batch([
-    env.LEAGUE.prepare(`DELETE FROM matches WHERE league_id IN (${sub})`).bind(t),
-    env.LEAGUE.prepare(`DELETE FROM teams WHERE league_id IN (${sub})`).bind(t),
-    env.LEAGUE.prepare("DELETE FROM leagues WHERE expires_at < ?").bind(t),
+    env.LEAGUE.prepare(`DELETE FROM league_matches WHERE league_id IN (${sub})`).bind(t),
+    env.LEAGUE.prepare(`DELETE FROM league_teams WHERE league_id IN (${sub})`).bind(t),
+    env.LEAGUE.prepare("DELETE FROM league_leagues WHERE expires_at < ?").bind(t),
   ]);
   return r[2].meta.changes;
 }

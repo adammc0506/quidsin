@@ -22,55 +22,51 @@ database_name = "quidsin"
 database_id = "1fd71259-ac30-4b39-afd0-107594e6a6ae"
 migrations_dir = "migrations"
 
-# Secret Santa has its own database, so it can't crowd out QuidsIn.
-[[d1_databases]]
-binding = "SANTA"
-database_name = "santa"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "c19c7ffa-70d2-49b9-832a-7dd4bf50d368"
-migrations_dir = "migrations-santa"
+# Tools share databases by kind, with tables prefixed by tool (tally_boards, santa_draws ...).
+# Several bindings point at the same database; that keeps each tool's code unchanged apart from table names.
+# New tools join one of these rather than taking a database of their own (the free plan allows 10).
 
-# Whip-round has its own database too.
+# Whip-round keeps its own database for now; it becomes the "lists" database when sign-up sheets arrive.
 [[d1_databases]]
 binding = "WHIP"
 database_name = "whip"
-# Created 22 Nov 2026 (Western Europe).
 database_id = "f305ccaf-a13c-4606-80fb-8a89ea0f190e"
 migrations_dir = "migrations-whip"
 
-# Tally (score keeper) has its own database too.
+# Scores: Tally, Killer Pool, Quiz, League. Created 6 Dec 2026 (Western Europe).
 [[d1_databases]]
 binding = "TALLY"
-database_name = "tally"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "2cc10f09-448e-4634-bd69-5a1d23773497"
-migrations_dir = "migrations-tally"
+database_name = "scores"
+database_id = "2324222a-fea3-491f-85ab-cc8107e9e8f5"
+migrations_dir = "migrations-scores"
 
-# Killer Pool has its own database too.
 [[d1_databases]]
 binding = "KILLER"
-database_name = "killer"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "043f9b69-6ac6-4ef6-8c71-23f652df7283"
-migrations_dir = "migrations-killer"
-
-[[d1_databases]]
-binding = "SWEEP"
-database_name = "sweep"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "e3a06d84-59d4-4432-90e8-929e66d4751a"
-migrations_dir = "migrations-sweep"
+database_name = "scores"
+database_id = "2324222a-fea3-491f-85ab-cc8107e9e8f5"
+migrations_dir = "migrations-scores"
 
 [[d1_databases]]
 binding = "QUIZ"
-database_name = "quiz"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "792d3f0e-7495-4bc3-aef9-c88ce737e896"
-migrations_dir = "migrations-quiz"
+database_name = "scores"
+database_id = "2324222a-fea3-491f-85ab-cc8107e9e8f5"
+migrations_dir = "migrations-scores"
 
 [[d1_databases]]
 binding = "LEAGUE"
-database_name = "league"
-# Created 22 Nov 2026 (Western Europe).
-database_id = "91383961-c6c6-4137-972d-542d9751e7db"
-migrations_dir = "migrations-league"
+database_name = "scores"
+database_id = "2324222a-fea3-491f-85ab-cc8107e9e8f5"
+migrations_dir = "migrations-scores"
+
+# Draws: Secret Santa, Sweepstake. Created 6 Dec 2026 (Western Europe).
+[[d1_databases]]
+binding = "SANTA"
+database_name = "draws"
+database_id = "fec94d2b-436d-4d66-834d-93d5f2ba406e"
+migrations_dir = "migrations-draws"
+
+[[d1_databases]]
+binding = "SWEEP"
+database_name = "draws"
+database_id = "fec94d2b-436d-4d66-834d-93d5f2ba406e"
+migrations_dir = "migrations-draws"

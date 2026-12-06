@@ -35,13 +35,13 @@ function live(b: BoardRow | null, missing = "Scoreboard not found"): BoardRow {
 async function view(env: TallyEnv, b: BoardRow, admin: boolean) {
   const players = await env.TALLY.prepare(
     `SELECT p.id, p.name, COALESCE(SUM(s.points), 0) AS total
-     FROM players p LEFT JOIN scores s ON s.player_id = p.id
+     FROM tally_players p LEFT JOIN tally_scores s ON s.player_id = p.id
      WHERE p.board_id = ? GROUP BY p.id ORDER BY p.position`,
   )
     .bind(b.id)
     .all<{ id: string; name: string; total: number }>();
   const recent = await env.TALLY.prepare(
-    "SELECT id, player_id AS playerId, points, created_at AS createdAt FROM scores WHERE board_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+    "SELECT id, player_id AS playerId, points, created_at AS createdAt FROM tally_scores WHERE board_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
   )
     .bind(b.id, RECENT)
     .all<{ id: string; playerId: string; points: number; createdAt: string }>();
@@ -78,10 +78,10 @@ async function createBoard(env: TallyEnv, req: Request) {
     try {
       await env.TALLY.batch([
         env.TALLY.prepare(
-          "INSERT INTO boards (id, reference, name, lower_wins, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO tally_boards (id, reference, name, lower_wins, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         ).bind(id, reference, name, b.lowerWins ? 1 : 0, adminHash, created, expires),
         ...players.map((p, i) =>
-          env.TALLY.prepare("INSERT INTO players (id, board_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), id, p, i),
+          env.TALLY.prepare("INSERT INTO tally_players (id, board_id, name, position) VALUES (?, ?, ?, ?)").bind(uid(), id, p, i),
         ),
       ]);
       return json({ reference, adminToken }, 201);
@@ -93,12 +93,12 @@ async function createBoard(env: TallyEnv, req: Request) {
 }
 
 async function getBoard(env: TallyEnv, ref: string) {
-  const b = live(await env.TALLY.prepare(`SELECT ${BOARD_COLS} FROM boards WHERE reference = ?`).bind(ref).first<BoardRow>());
+  const b = live(await env.TALLY.prepare(`SELECT ${BOARD_COLS} FROM tally_boards WHERE reference = ?`).bind(ref).first<BoardRow>());
   return view(env, b, false);
 }
 
 async function byAdmin(env: TallyEnv, token: string): Promise<BoardRow> {
-  const b = await env.TALLY.prepare(`SELECT ${BOARD_COLS} FROM boards WHERE admin_hash = ?`)
+  const b = await env.TALLY.prepare(`SELECT ${BOARD_COLS} FROM tally_boards WHERE admin_hash = ?`)
     .bind(await hashToken(token))
     .first<BoardRow>();
   return live(b, "This scorekeeper link isn't valid");
@@ -114,10 +114,10 @@ async function addScore(env: TallyEnv, token: string, req: Request) {
   if (typeof x.playerId !== "string") throw new HttpError(400, "Choose a player");
   if (typeof x.points !== "number" || !Number.isInteger(x.points) || x.points === 0 || Math.abs(x.points) > MAX_POINTS)
     throw new HttpError(400, `Points must be a whole number up to ${MAX_POINTS}`);
-  const n = await env.TALLY.prepare("SELECT COUNT(*) AS n FROM scores WHERE board_id = ?").bind(b.id).first<{ n: number }>();
+  const n = await env.TALLY.prepare("SELECT COUNT(*) AS n FROM tally_scores WHERE board_id = ?").bind(b.id).first<{ n: number }>();
   if ((n?.n ?? 0) >= MAX_SCORES) throw new HttpError(409, "This scoreboard is full. Start a new one.");
   const r = await env.TALLY.prepare(
-    "INSERT INTO scores (id, board_id, player_id, points, created_at) SELECT ?, ?, id, ?, ? FROM players WHERE id = ? AND board_id = ?",
+    "INSERT INTO tally_scores (id, board_id, player_id, points, created_at) SELECT ?, ?, id, ?, ? FROM tally_players WHERE id = ? AND board_id = ?",
   )
     .bind(uid(), b.id, x.points, now(), x.playerId, b.id)
     .run();
@@ -128,7 +128,7 @@ async function addScore(env: TallyEnv, token: string, req: Request) {
 async function undoLast(env: TallyEnv, token: string) {
   const b = await byAdmin(env, token);
   await env.TALLY.prepare(
-    "DELETE FROM scores WHERE rowid = (SELECT rowid FROM scores WHERE board_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1)",
+    "DELETE FROM tally_scores WHERE rowid = (SELECT rowid FROM tally_scores WHERE board_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1)",
   )
     .bind(b.id)
     .run();
@@ -137,7 +137,7 @@ async function undoLast(env: TallyEnv, token: string) {
 
 async function resetScores(env: TallyEnv, token: string) {
   const b = await byAdmin(env, token);
-  await env.TALLY.prepare("DELETE FROM scores WHERE board_id = ?").bind(b.id).run();
+  await env.TALLY.prepare("DELETE FROM tally_scores WHERE board_id = ?").bind(b.id).run();
   return view(env, b, true);
 }
 
@@ -145,12 +145,12 @@ async function addPlayer(env: TallyEnv, token: string, req: Request) {
   const b = await byAdmin(env, token);
   const x = await body(req);
   const name = cleanText(x.name, "Name", 40);
-  const c = await env.TALLY.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM players WHERE board_id = ?")
+  const c = await env.TALLY.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS pos FROM tally_players WHERE board_id = ?")
     .bind(b.id)
     .first<{ n: number; pos: number }>();
   if ((c?.n ?? 0) >= MAX_PLAYERS) throw new HttpError(409, `A scoreboard holds up to ${MAX_PLAYERS} players`);
   try {
-    await env.TALLY.prepare("INSERT INTO players (id, board_id, name, position) VALUES (?, ?, ?, ?)")
+    await env.TALLY.prepare("INSERT INTO tally_players (id, board_id, name, position) VALUES (?, ?, ?, ?)")
       .bind(uid(), b.id, name, (c?.pos ?? -1) + 1)
       .run();
   } catch (e) {
@@ -163,8 +163,8 @@ async function addPlayer(env: TallyEnv, token: string, req: Request) {
 async function removePlayer(env: TallyEnv, token: string, id: string) {
   const b = await byAdmin(env, token);
   await env.TALLY.batch([
-    env.TALLY.prepare("DELETE FROM scores WHERE player_id = ? AND board_id = ?").bind(id, b.id),
-    env.TALLY.prepare("DELETE FROM players WHERE id = ? AND board_id = ?").bind(id, b.id),
+    env.TALLY.prepare("DELETE FROM tally_scores WHERE player_id = ? AND board_id = ?").bind(id, b.id),
+    env.TALLY.prepare("DELETE FROM tally_players WHERE id = ? AND board_id = ?").bind(id, b.id),
   ]);
   return view(env, b, true);
 }
@@ -174,7 +174,7 @@ async function extendBoard(env: TallyEnv, token: string) {
   const r = extend(Date.parse(b.created_at), Date.parse(b.expires_at), b.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.TALLY.prepare("UPDATE boards SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, b.id).run();
+  await env.TALLY.prepare("UPDATE tally_boards SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, b.id).run();
   return json({ expiresAt });
 }
 
@@ -208,9 +208,9 @@ export async function handleTally(req: Request, env: TallyEnv, path: string[]): 
 export async function purgeTally(env: TallyEnv): Promise<number> {
   const t = now();
   const r = await env.TALLY.batch([
-    env.TALLY.prepare("DELETE FROM scores WHERE board_id IN (SELECT id FROM boards WHERE expires_at < ?)").bind(t),
-    env.TALLY.prepare("DELETE FROM players WHERE board_id IN (SELECT id FROM boards WHERE expires_at < ?)").bind(t),
-    env.TALLY.prepare("DELETE FROM boards WHERE expires_at < ?").bind(t),
+    env.TALLY.prepare("DELETE FROM tally_scores WHERE board_id IN (SELECT id FROM tally_boards WHERE expires_at < ?)").bind(t),
+    env.TALLY.prepare("DELETE FROM tally_players WHERE board_id IN (SELECT id FROM tally_boards WHERE expires_at < ?)").bind(t),
+    env.TALLY.prepare("DELETE FROM tally_boards WHERE expires_at < ?").bind(t),
   ]);
   return r[2].meta.changes;
 }

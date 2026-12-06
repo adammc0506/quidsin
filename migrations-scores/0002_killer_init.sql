@@ -1,6 +1,6 @@
 -- Tab & Tally Killer Pool. A referee records pots; lives and "killer" status are kept per player.
 
-CREATE TABLE games (
+CREATE TABLE killer_games (
   id TEXT PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,        -- KP-XXXX-XXXX, shared so others can watch
   name TEXT NOT NULL,
@@ -15,9 +15,9 @@ CREATE TABLE games (
   extended INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE players (
+CREATE TABLE killer_players (
   id TEXT PRIMARY KEY,
-  game_id TEXT NOT NULL REFERENCES games(id),
+  game_id TEXT NOT NULL REFERENCES killer_games(id),
   name TEXT NOT NULL COLLATE NOCASE,
   position INTEGER NOT NULL,
   ball INTEGER NOT NULL,                 -- 1 to 15
@@ -28,9 +28,9 @@ CREATE TABLE players (
 );
 
 -- One row per change, so the last one can be undone.
-CREATE TABLE events (
+CREATE TABLE killer_events (
   id TEXT PRIMARY KEY,
-  game_id TEXT NOT NULL REFERENCES games(id),
+  game_id TEXT NOT NULL REFERENCES killer_games(id),
   kind TEXT NOT NULL,                    -- own | pot | scratch | adjust
   shooter_id TEXT,
   victim_id TEXT,
@@ -40,6 +40,6 @@ CREATE TABLE events (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX players_game ON players(game_id);
-CREATE INDEX events_game ON events(game_id, created_at);
-CREATE INDEX games_expires ON games(expires_at);
+CREATE INDEX killer_players_game ON killer_players(game_id);
+CREATE INDEX killer_events_game ON killer_events(game_id, created_at);
+CREATE INDEX killer_games_expires ON killer_games(expires_at);

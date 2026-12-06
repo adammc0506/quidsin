@@ -53,7 +53,7 @@ const rulesOf = (g: GameRow) => ({
 });
 
 async function playersOf(env: KillerEnv, gameId: string): Promise<PlayerRow[]> {
-  const r = await env.KILLER.prepare("SELECT id, name, ball, lives, killer, blacks FROM players WHERE game_id = ? ORDER BY position")
+  const r = await env.KILLER.prepare("SELECT id, name, ball, lives, killer, blacks FROM killer_players WHERE game_id = ? ORDER BY position")
     .bind(gameId)
     .all<PlayerRow>();
   return r.results;
@@ -65,7 +65,7 @@ async function view(env: KillerEnv, g: GameRow, admin: boolean) {
   const sole = winner(asP(rows));
   const turns = g.mode === "turns";
   const lastAny = g.final_shot === 1
-    ? await env.KILLER.prepare("SELECT kind, shooter_id AS s FROM events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    ? await env.KILLER.prepare("SELECT kind, shooter_id AS s FROM killer_events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
         .bind(g.id)
         .first<{ kind: string; s: string | null }>()
     : null;
@@ -75,12 +75,12 @@ async function view(env: KillerEnv, g: GameRow, admin: boolean) {
   const finalist = sole && !won && g.final_shot === 1 ? sole : null;
   const showAll = !turns && (admin || g.secret_balls !== 1 || !!win);
   const last = turns
-    ? await env.KILLER.prepare("SELECT shooter_id AS s FROM events WHERE game_id = ? AND shooter_id IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    ? await env.KILLER.prepare("SELECT shooter_id AS s FROM killer_events WHERE game_id = ? AND shooter_id IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1")
         .bind(g.id)
         .first<{ s: string }>()
     : null;
   const events = await env.KILLER.prepare(
-    "SELECT id, kind, shooter_id AS shooterId, victim_id AS victimId, lives_player_id AS livesPlayerId, lives_delta AS livesDelta, killer_player_id AS killerPlayerId, black_player_id AS blackPlayerId FROM events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+    "SELECT id, kind, shooter_id AS shooterId, victim_id AS victimId, lives_player_id AS livesPlayerId, lives_delta AS livesDelta, killer_player_id AS killerPlayerId, black_player_id AS blackPlayerId FROM killer_events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
   )
     .bind(g.id, RECENT)
     .all();
@@ -166,10 +166,10 @@ async function createGame(env: KillerEnv, req: Request) {
     try {
       await env.KILLER.batch([
         env.KILLER.prepare(
-          "INSERT INTO games (id, reference, name, start_lives, killer_required, own_loses, scratch_loses, secret_balls, mode, black_pays, final_shot, rerack_pence, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO killer_games (id, reference, name, start_lives, killer_required, own_loses, scratch_loses, secret_balls, mode, black_pays, final_shot, rerack_pence, admin_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).bind(id, reference, name, lives, killerRequired, ownLoses, scratchLoses, secretBalls, turns ? "turns" : "balls", blackPays, finalShot, rerackPence, adminHash, created, expires),
         ...names.map((n, i) =>
-          env.KILLER.prepare("INSERT INTO players (id, game_id, name, position, ball, lives) VALUES (?, ?, ?, ?, ?, ?)").bind(
+          env.KILLER.prepare("INSERT INTO killer_players (id, game_id, name, position, ball, lives) VALUES (?, ?, ?, ?, ?, ?)").bind(
             uid(), id, n, i, balls[i], lives,
           ),
         ),
@@ -185,12 +185,12 @@ async function createGame(env: KillerEnv, req: Request) {
 // ---------- view ----------
 
 async function getGame(env: KillerEnv, ref: string) {
-  const g = live(await env.KILLER.prepare(`SELECT ${GAME_COLS} FROM games WHERE reference = ?`).bind(ref).first<GameRow>());
+  const g = live(await env.KILLER.prepare(`SELECT ${GAME_COLS} FROM killer_games WHERE reference = ?`).bind(ref).first<GameRow>());
   return view(env, g, false);
 }
 
 async function byAdmin(env: KillerEnv, token: string): Promise<GameRow> {
-  const g = await env.KILLER.prepare(`SELECT ${GAME_COLS} FROM games WHERE admin_hash = ?`).bind(await hashToken(token)).first<GameRow>();
+  const g = await env.KILLER.prepare(`SELECT ${GAME_COLS} FROM killer_games WHERE admin_hash = ?`).bind(await hashToken(token)).first<GameRow>();
   return live(g, "This referee link isn't valid");
 }
 
@@ -211,7 +211,7 @@ async function act(env: KillerEnv, token: string, req: Request) {
       a = { type: x.type, shooterId: str(x.shooterId) };
       break;
     case "rerack": {
-      await env.KILLER.prepare("UPDATE players SET blacks = 0 WHERE game_id = ?").bind(g.id).run();
+      await env.KILLER.prepare("UPDATE killer_players SET blacks = 0 WHERE game_id = ?").bind(g.id).run();
       return view(env, g, true);
     }
     case "pot":
@@ -224,7 +224,7 @@ async function act(env: KillerEnv, token: string, req: Request) {
     default:
       throw new HttpError(400, "Unknown action");
   }
-  const n = await env.KILLER.prepare("SELECT COUNT(*) AS n FROM events WHERE game_id = ?").bind(g.id).first<{ n: number }>();
+  const n = await env.KILLER.prepare("SELECT COUNT(*) AS n FROM killer_events WHERE game_id = ?").bind(g.id).first<{ n: number }>();
   if ((n?.n ?? 0) >= MAX_EVENTS) throw new HttpError(409, "This game is full. Start a new one.");
   const rows = await playersOf(env, g.id);
   const current = JSON.parse(await (await view(env, g, true)).text()) as { winnerId: string | null };
@@ -238,17 +238,17 @@ async function act(env: KillerEnv, token: string, req: Request) {
       : null;
   const stmts = [
     env.KILLER.prepare(
-      "INSERT INTO events (id, game_id, kind, shooter_id, victim_id, lives_player_id, lives_delta, killer_player_id, black_player_id, snapshot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO killer_events (id, game_id, kind, shooter_id, victim_id, lives_player_id, lives_delta, killer_player_id, black_player_id, snapshot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(uid(), g.id, o.rollover ? "rollover" : o.kind, o.shooterId ?? null, o.victimId ?? null, o.livesPlayerId ?? null, o.livesDelta ?? null, o.killerPlayerId ?? null, o.blackPlayerId ?? null, snapshot, now()),
   ];
   if (o.livesPlayerId)
-    stmts.push(env.KILLER.prepare("UPDATE players SET lives = lives + ? WHERE id = ? AND game_id = ?").bind(o.livesDelta, o.livesPlayerId, g.id));
-  if (o.killerPlayerId) stmts.push(env.KILLER.prepare("UPDATE players SET killer = 1 WHERE id = ? AND game_id = ?").bind(o.killerPlayerId, g.id));
-  if (o.rollover) stmts.push(env.KILLER.prepare("UPDATE players SET lives = ? WHERE game_id = ?").bind(g.start_lives, g.id));
+    stmts.push(env.KILLER.prepare("UPDATE killer_players SET lives = lives + ? WHERE id = ? AND game_id = ?").bind(o.livesDelta, o.livesPlayerId, g.id));
+  if (o.killerPlayerId) stmts.push(env.KILLER.prepare("UPDATE killer_players SET killer = 1 WHERE id = ? AND game_id = ?").bind(o.killerPlayerId, g.id));
+  if (o.rollover) stmts.push(env.KILLER.prepare("UPDATE killer_players SET lives = ? WHERE game_id = ?").bind(g.start_lives, g.id));
   if (o.blackPlayerId) {
     // There is one black ball, so only one player covers the next re-rack: the latest to pot it.
-    stmts.push(env.KILLER.prepare("UPDATE players SET blacks = 0 WHERE game_id = ?").bind(g.id));
-    stmts.push(env.KILLER.prepare("UPDATE players SET blacks = 1 WHERE id = ? AND game_id = ?").bind(o.blackPlayerId, g.id));
+    stmts.push(env.KILLER.prepare("UPDATE killer_players SET blacks = 0 WHERE game_id = ?").bind(g.id));
+    stmts.push(env.KILLER.prepare("UPDATE killer_players SET blacks = 1 WHERE id = ? AND game_id = ?").bind(o.blackPlayerId, g.id));
   }
   await env.KILLER.batch(stmts);
   return view(env, g, true);
@@ -257,19 +257,19 @@ async function act(env: KillerEnv, token: string, req: Request) {
 async function undo(env: KillerEnv, token: string) {
   const g = await byAdmin(env, token);
   const e = await env.KILLER.prepare(
-    "SELECT rowid AS rid, kind, lives_player_id AS lp, lives_delta AS ld, killer_player_id AS kp, black_player_id AS bp, snapshot AS snap FROM events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+    "SELECT rowid AS rid, kind, lives_player_id AS lp, lives_delta AS ld, killer_player_id AS kp, black_player_id AS bp, snapshot AS snap FROM killer_events WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
   )
     .bind(g.id)
     .first<{ rid: number; kind: string; lp: string | null; ld: number | null; kp: string | null; bp: string | null; snap: string | null }>();
   if (e) {
-    const stmts = [env.KILLER.prepare("DELETE FROM events WHERE rowid = ?").bind(e.rid)];
-    if (e.lp && e.ld) stmts.push(env.KILLER.prepare("UPDATE players SET lives = lives - ? WHERE id = ? AND game_id = ?").bind(e.ld, e.lp, g.id));
-    if (e.kp) stmts.push(env.KILLER.prepare("UPDATE players SET killer = 0 WHERE id = ? AND game_id = ?").bind(e.kp, g.id));
+    const stmts = [env.KILLER.prepare("DELETE FROM killer_events WHERE rowid = ?").bind(e.rid)];
+    if (e.lp && e.ld) stmts.push(env.KILLER.prepare("UPDATE killer_players SET lives = lives - ? WHERE id = ? AND game_id = ?").bind(e.ld, e.lp, g.id));
+    if (e.kp) stmts.push(env.KILLER.prepare("UPDATE killer_players SET killer = 0 WHERE id = ? AND game_id = ?").bind(e.kp, g.id));
     if (e.snap) {
       const before = JSON.parse(e.snap) as Record<string, number>;
       const col = e.kind === "black" ? "blacks" : "lives";
       for (const [pid, v] of Object.entries(before))
-        stmts.push(env.KILLER.prepare(`UPDATE players SET ${col} = ? WHERE id = ? AND game_id = ?`).bind(v, pid, g.id));
+        stmts.push(env.KILLER.prepare(`UPDATE killer_players SET ${col} = ? WHERE id = ? AND game_id = ?`).bind(v, pid, g.id));
     }
     await env.KILLER.batch(stmts);
   }
@@ -281,14 +281,14 @@ async function restart(env: KillerEnv, token: string, req: Request) {
   const x = await body(req);
   const rows = await playersOf(env, g.id);
   const stmts = [
-    env.KILLER.prepare("DELETE FROM events WHERE game_id = ?").bind(g.id),
-    env.KILLER.prepare("UPDATE players SET lives = ?, killer = 0, blacks = 0 WHERE game_id = ?").bind(g.start_lives, g.id),
+    env.KILLER.prepare("DELETE FROM killer_events WHERE game_id = ?").bind(g.id),
+    env.KILLER.prepare("UPDATE killer_players SET lives = ?, killer = 0, blacks = 0 WHERE game_id = ?").bind(g.start_lives, g.id),
   ];
   if (x.reshuffle === true && g.mode !== "turns") {
     const balls = assignBalls(rows.length, rows.map(() => null), randomInt)!;
     // Move through 100+ first so the unique (game, ball) pairs never clash mid-update.
-    stmts.push(env.KILLER.prepare("UPDATE players SET ball = ball + 100 WHERE game_id = ?").bind(g.id));
-    rows.forEach((p, i) => stmts.push(env.KILLER.prepare("UPDATE players SET ball = ? WHERE id = ?").bind(balls[i], p.id)));
+    stmts.push(env.KILLER.prepare("UPDATE killer_players SET ball = ball + 100 WHERE game_id = ?").bind(g.id));
+    rows.forEach((p, i) => stmts.push(env.KILLER.prepare("UPDATE killer_players SET ball = ? WHERE id = ?").bind(balls[i], p.id)));
   }
   await env.KILLER.batch(stmts);
   return view(env, g, true);
@@ -299,7 +299,7 @@ async function extendGame(env: KillerEnv, token: string) {
   const r = extend(Date.parse(g.created_at), Date.parse(g.expires_at), g.extended === 1);
   if (!r.ok) throw new HttpError(409, r.reason);
   const expiresAt = new Date(r.expiresMs).toISOString();
-  await env.KILLER.prepare("UPDATE games SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, g.id).run();
+  await env.KILLER.prepare("UPDATE killer_games SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, g.id).run();
   return json({ expiresAt });
 }
 
@@ -333,9 +333,9 @@ export async function handleKiller(req: Request, env: KillerEnv, path: string[])
 export async function purgeKiller(env: KillerEnv): Promise<number> {
   const t = now();
   const r = await env.KILLER.batch([
-    env.KILLER.prepare("DELETE FROM events WHERE game_id IN (SELECT id FROM games WHERE expires_at < ?)").bind(t),
-    env.KILLER.prepare("DELETE FROM players WHERE game_id IN (SELECT id FROM games WHERE expires_at < ?)").bind(t),
-    env.KILLER.prepare("DELETE FROM games WHERE expires_at < ?").bind(t),
+    env.KILLER.prepare("DELETE FROM killer_events WHERE game_id IN (SELECT id FROM killer_games WHERE expires_at < ?)").bind(t),
+    env.KILLER.prepare("DELETE FROM killer_players WHERE game_id IN (SELECT id FROM killer_games WHERE expires_at < ?)").bind(t),
+    env.KILLER.prepare("DELETE FROM killer_games WHERE expires_at < ?").bind(t),
   ]);
   return r[2].meta.changes;
 }
