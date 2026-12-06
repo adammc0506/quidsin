@@ -84,6 +84,9 @@ body.home .open.pickers { background: #0f6b66; }
 body.home .open.sweep { background: #14532d; }
 body.home .open.quiz { background: #4a2a7a; }
 body.home .open.league { background: #0f3d5e; }
+body.home .open.signup { background: #0f5257; }
+body.home .open.finddate { background: #3a3397; }
+body.home .open.giftlist { background: #93340f; }
 
 /* Wide enough card: button bottom-left, illustration bottom-right, text above both. */
 @container (min-width: 340px) {

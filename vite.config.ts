@@ -20,6 +20,9 @@ export default defineConfig({
         quiz: resolve(import.meta.dirname, "quiz/index.html"),
         league: resolve(import.meta.dirname, "league/index.html"),
         santa: resolve(import.meta.dirname, "santa/index.html"),
+        signup: resolve(import.meta.dirname, "signup/index.html"),
+        finddate: resolve(import.meta.dirname, "finddate/index.html"),
+        giftlist: resolve(import.meta.dirname, "giftlist/index.html"),
         privacy: resolve(import.meta.dirname, "privacy/index.html"),
         about: resolve(import.meta.dirname, "about/index.html"),
         // guides:start
@@ -31,6 +34,10 @@ export default defineConfig({
         "split-bills-with-friends": resolve(import.meta.dirname, "split-bills-with-friends/index.html"),
         "whip-round-for-a-gift": resolve(import.meta.dirname, "whip-round-for-a-gift/index.html"),
         "random-team-generator": resolve(import.meta.dirname, "random-team-generator/index.html"),
+        "sign-up-sheet-maker": resolve(import.meta.dirname, "sign-up-sheet-maker/index.html"),
+        "group-date-poll": resolve(import.meta.dirname, "group-date-poll/index.html"),
+        "gift-list-maker": resolve(import.meta.dirname, "gift-list-maker/index.html"),
+        "card-game-score-keeper": resolve(import.meta.dirname, "card-game-score-keeper/index.html"),
         // guides:end
         contact: resolve(import.meta.dirname, "contact/index.html"),
       },

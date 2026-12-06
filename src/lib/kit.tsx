@@ -54,7 +54,7 @@ export function Problem({ msg, name }: { msg: string; name: string }) {
 
 // ---------- this device's list ----------
 
-export type Saved = { ref: string; name: string; admin?: string };
+export type Saved = { ref: string; name: string; admin?: string; token?: string };
 
 export function makeMine(key: string) {
   const load = (): Saved[] => {

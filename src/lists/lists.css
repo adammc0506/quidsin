@@ -1,0 +1,36 @@
+/* Shared layout for Sign-up sheet, Find a date and Gift list. Colours come from each tool's own file. */
+@import "../lib/base.css";
+.list-head { display: flex; flex-direction: column; gap: 8px; }
+.list-head > p { color: var(--muted); }
+.decided { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--slate); color: #fff; }
+.decided .btn { border-color: #fff; color: #fff; }
+.items { display: flex; flex-direction: column; gap: 10px; }
+.items > li { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.items .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%; }
+.items .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.items .what strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.items .detail { overflow-wrap: anywhere; }
+.items .count { font-family: var(--serif); font-size: 1.05rem; white-space: nowrap; color: var(--slate); }
+.items .names { font-size: 0.92rem; color: var(--ink); }
+.items .names.reserve { color: var(--muted); }
+.items .tag { font-size: 0.78rem; font-weight: 700; color: var(--slate-2); background: var(--chalk-gold); padding: 2px 8px; border-radius: 999px; }
+.items .pickme { width: 100%; padding: 10px 12px; border: 1.5px dashed var(--rule); border-radius: 12px; }
+.items .pickme:has(input:checked) { border-style: solid; border-color: var(--slate); background: color-mix(in srgb, var(--slate) 8%, var(--paper)); }
+.items li.full .count { color: var(--muted); }
+.items li.best, .items li.chosen { border-color: var(--slate); box-shadow: 0 0 0 2px color-mix(in srgb, var(--slate) 25%, transparent); }
+.items li.taken { background: transparent; }
+.items li.taken .what strong { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.items li.mine { border-color: var(--slate); }
+.dates .count .yes::before { content: "✓ "; }
+.dates .count .maybe { color: var(--muted); }
+.dates .count .maybe::before { content: "? "; }
+.seg.three { grid-template-columns: 1fr 1fr 1fr; width: 100%; }
+.seg.three label.on.v1 { background: var(--chalk-gold); border-color: var(--chalk-gold); color: var(--slate-2); }
+.seg.three label.on.v0 { background: var(--muted); border-color: var(--muted); }
+.itemrow { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+.itemrow:has(.gdetail) { grid-template-columns: 1fr 1fr; }
+.daylist { display: flex; flex-direction: column; }
+.daylist li { display: flex; justify-content: space-between; align-items: center; padding: 8px 2px; border-top: 1px solid var(--rule); }
+.live { text-align: center; }
+textarea { min-height: 64px; }
+@media (max-width: 360px) { .itemrow:has(.gdetail) { grid-template-columns: 1fr; } }

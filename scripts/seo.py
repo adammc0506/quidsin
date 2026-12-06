@@ -87,6 +87,33 @@ TOOLS = [
   [("How is the league table ordered?","By points, then difference, then goals or frames scored, then name."),
    ("Can I change the points for a win?","Yes. Set the points for a win and a draw when you create the league.")],
   "SportsApplication"),
+ ("signup","Sign-up sheet","Free online sign-up sheet for five-a-side, rotas and bring-a-dish | Tab & Tally",
+  "Free online sign-up sheet. Set slots and places, share one link and people add their name. Full slots get a reserve list. No app, no accounts.",
+  "A sign-up sheet everyone can fill in",
+  "Make slots for a match, a rota, volunteers or who's bringing what, with a number of places if you need one. Share one link and people add their name from their phone. When a slot is full, extra names go on a reserve list and move up if someone drops out. The organiser can tick who has paid as a record only.",
+  ["Add the slots and how many places each has, or leave it open.","Share the link. People tick what they're in for and add their name.","See who's in and who's on reserve. Reserves move up when someone drops out."],
+  [("Do people need an account?","No. They open the link, tick what they are in for and type their name. Their phone remembers them so they can change it later."),
+   ("What happens when a slot is full?","Extra names go on a reserve list in the order they joined, and move up automatically if someone drops out."),
+   ("Can I track who has paid?","Yes. Switch on payment tracking and tick people off. It is a record only and only you see it. No money goes through Tab & Tally.")],
+  "UtilitiesApplication"),
+ ("finddate","Find a date","Find a date that works for everyone: free group date poll | Tab & Tally",
+  "Free group date poll. Pick a few dates, share one link and everyone says yes, maybe or no. The best date rises to the top. No accounts or emails.",
+  "Find a date that works for everyone",
+  "Pick some possible dates, with a time or note if you like, and share one link. Everyone marks each date yes, maybe or no. The date with the most yeses rises to the top, and once you choose it everyone can add it to their calendar.",
+  ["Pick a few dates. Add a time or note if it helps.","Share the link. Everyone answers yes, maybe or no.","Choose the winning date and add it to your calendar."],
+  [("Is this like Doodle?","It does the same job, a shared date poll, but nobody needs an account or an email address, and it is free."),
+   ("How is the best date picked?","By the most yes answers, then the most maybes, then the earliest date. The organiser makes the final choice."),
+   ("Can people change their answers?","Yes. Their phone remembers them, and they can copy a private link to change answers on another device.")],
+  "UtilitiesApplication"),
+ ("giftlist","Gift list","Free gift list and wish list so nobody buys the same present | Tab & Tally",
+  "Free shared gift list. Add what you'd like, share one link, and people quietly claim gifts so nobody doubles up. Claims stay hidden from you so it's still a surprise.",
+  "A gift list nobody doubles up on",
+  "Add the gifts you'd like, with a link or price if it helps, and share one link with family and friends. When someone claims a gift it shows as taken for everyone else, so nobody buys the same thing. Your own organiser page hides what has been claimed, so it stays a surprise.",
+  ["Add the gifts. A link or a price helps people choose.","Share the link with the people buying.","People claim a gift. It's marked taken for everyone else, but not shown to you."],
+  [("Will I see what people have claimed?","Not on your organiser page, if you keep the surprise setting on. Avoid opening the shared link yourself, as that shows what's taken."),
+   ("Can two people claim the same gift?","No. Once a gift is claimed it is taken for everyone else. If someone changes their mind they can unclaim it."),
+   ("Does it work for birthdays, Christmas and weddings?","Yes. It is a simple shared list for any occasion. Add links to any shop.")],
+  "UtilitiesApplication"),
 ]
 
 PAGES = [  # static pages: slug, title, description (head tags only)
@@ -131,7 +158,8 @@ def set_head(text, block, title=None, desc=None):
 GUIDE = {"santa":("secret-santa-generator","Secret Santa generator guide"),"sweepstake":("sweepstake-generator","Sweepstake generator guide"),
  "quiz":("pub-quiz-scorer","Pub quiz scorer guide"),"killerpool":("killer-pool-rules","Killer pool rules"),"league":("league-table-maker","League table maker guide"),
  "quidsin":("split-bills-with-friends","How to split bills with friends"),"whipround":("whip-round-for-a-gift","How to run a whip-round"),
- "pickers":("random-team-generator","Random team generator guide")}
+ "pickers":("random-team-generator","Random team generator guide"),"tally":("card-game-score-keeper","Score keeper guide"),
+ "signup":("sign-up-sheet-maker","Sign-up sheet guide"),"finddate":("group-date-poll","Group date poll guide"),"giftlist":("gift-list-maker","Gift list guide")}
 
 def pre(t):
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
@@ -177,7 +205,7 @@ for slug, title in PAGES:
 hub = ROOT / "index.html"
 s = hub.read_text()
 htitle = "Tab & Tally: free tools for groups, no sign-up"
-hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, scoreboards, killer pool, sweepstakes, quiz scoring and league tables. One shareable code, no sign-up."
+hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, quiz scoring and league tables. One shareable code, no sign-up."
 items = [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/{t[0]}/", "name": t[1]} for i, t in enumerate(TOOLS)]
 site = {"@context": "https://schema.org", "@graph": [
     {"@type": "WebSite", "name": "Tab & Tally", "url": SITE + "/", "inLanguage": "en-GB", "description": hdesc},

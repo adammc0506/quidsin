@@ -13,6 +13,9 @@
 - [Sweepstake](https://tabandtally.co.uk/sweepstake/): fair random draw of teams, horses or numbers to people, for the World Cup, Grand National or office games.
 - [Quiz night](https://tabandtally.co.uk/quiz/): round-by-round quiz scoring with a live leaderboard.
 - [League](https://tabandtally.co.uk/league/): league table that works itself out from entered results, with optional generated fixtures.
+- [Sign-up sheet](https://tabandtally.co.uk/signup/): shared sign-up sheet with slots, places and an automatic reserve list, for five-a-side, rotas and bring-a-dish. Optional paid ticks for the organiser; never handles money.
+- [Find a date](https://tabandtally.co.uk/finddate/): group date poll where everyone answers yes, maybe or no; the best date rises to the top and can be added to calendars.
+- [Gift list](https://tabandtally.co.uk/giftlist/): shared wish list where people claim gifts so nobody doubles up; claims are hidden from the list owner.
 
 ## Guides
 
@@ -24,6 +27,10 @@
 - [How to split bills with friends and flatmates](https://tabandtally.co.uk/split-bills-with-friends/): How to split shared expenses without arguments. Keep a running list, see who owes whom, and settle up with the fewest payments. Free, no sign-up.
 - [How to run a whip-round for a gift or leaving do](https://tabandtally.co.uk/whip-round-for-a-gift/): How to run a whip-round for a leaving gift, wedding present or group card. Set a target, share one link and see who has chipped in. We never hold your money.
 - [Random team generator and name picker](https://tabandtally.co.uk/random-team-generator/): Free random team generator. Split a list of names into fair teams, pick a name from a hat, shuffle an order or flip a coin. Runs on your phone, saves nothing.
+- [Online sign-up sheet with a reserve list](https://tabandtally.co.uk/sign-up-sheet-maker/): Make a free online sign-up sheet. Set slots and places, share one link and people add their name. Full slots get a reserve list. Ideas for five-a-side, rotas, volunteers and parties.
+- [Group date poll to find a date that works](https://tabandtally.co.uk/group-date-poll/): Free group date poll, like Doodle with no accounts. Pick a few dates, share one link, everyone says yes, maybe or no, and the best date rises to the top.
+- [Shared gift list so nobody buys the same present](https://tabandtally.co.uk/gift-list-maker/): Make a free shared gift list for birthdays, Christmas or a wedding. People claim gifts so nobody buys the same thing, and claims stay hidden from you so it's still a surprise.
+- [Score keeper for card games and game night](https://tabandtally.co.uk/card-game-score-keeper/): Free online score keeper for card games, board games, darts and pub games. Add players, tap to add points, and everyone watches the live scores on their phone.
 
 ## About
 
