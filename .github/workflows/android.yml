@@ -26,6 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Install and test
         run: |
@@ -133,7 +134,13 @@ jobs:
           cd android
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Maven Central sometimes refuses with "too many requests"; wait and try again rather than fail.
+          for try in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "::warning title=APK build::Attempt $try failed, retrying in $((try * 30))s"
+            sleep $((try * 30))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
