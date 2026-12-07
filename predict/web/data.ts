@@ -6,6 +6,7 @@ export type Game = Match & {
   hht: number | null; aht: number | null; hc: number | null; ac: number | null;
   hy: number | null; ay: number | null; hr: number | null; ar: number | null;
   oddH: number | null; oddD: number | null; oddA: number | null; oddOver: number | null; oddUnder: number | null;
+  closeH: number | null; closeD: number | null; closeA: number | null; closeOver: number | null; closeUnder: number | null;
 };
 export type League = { code: string; country: string; name: string; matches: number; lastResult: string | null; fixtures: number };
 
@@ -98,6 +99,8 @@ async function fetchGames(league: string): Promise<Game[]> {
     hr: r[11] as number | null, ar: r[12] as number | null,
     oddH: r[13] as number | null, oddD: r[14] as number | null, oddA: r[15] as number | null,
     oddOver: r[16] as number | null, oddUnder: r[17] as number | null, season: r[18] as string,
+    closeH: (r[19] ?? null) as number | null, closeD: (r[20] ?? null) as number | null, closeA: (r[21] ?? null) as number | null,
+    closeOver: (r[22] ?? null) as number | null, closeUnder: (r[23] ?? null) as number | null,
   }));
 }
 
@@ -320,6 +323,28 @@ export function gradeLeg(leg: PickLeg, games: Game[] | undefined, today = new Da
   const h = g.hg, a = g.ag;
   const won = { Home: h > a, Draw: h === a, Away: h < a, "Over 2.5": h + a > 2.5, "Under 2.5": h + a < 2.5 }[leg.label as "Home"];
   return won === undefined ? "pending" : won ? "won" : "lost";
+}
+
+/** The closing price for a saved leg, once the results file has it (2019/20 on, market average). */
+export function closingFor(leg: PickLeg, games: Game[] | undefined): number | null {
+  const g = games?.find((x) => x.date === leg.date && x.home === leg.home && x.away === leg.away);
+  if (!g) return null;
+  return ({ Home: g.closeH, Draw: g.closeD, Away: g.closeA, "Over 2.5": g.closeOver, "Under 2.5": g.closeUnder } as Record<string, number | null>)[leg.label] ?? null;
+}
+
+/** Across every saved leg with a closing price: how often the price taken beat it, and by how much on average. */
+export function closingSummary(picks: Pick[], games: Map<string, Game[]>) {
+  const seen = new Set<string>();
+  let n = 0, beat = 0, sum = 0;
+  for (const p of picks) for (const l of p.legs) {
+    const k = legKey(l);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const c = closingFor(l, games.get(l.league));
+    if (!c) continue;
+    n++; sum += l.odds / c - 1; beat += l.odds > c ? 1 : 0;
+  }
+  return { n, beat, avg: n ? sum / n : 0 };
 }
 
 /** A single wins if its leg wins; an acca needs every leg. */

@@ -5,7 +5,7 @@ import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
 import { accaBacktest, replay, score, type BtParams, type BtRow } from "../backtest.ts";
 import {
-  DEFAULT_SETTINGS, NO_ADJ, accaSet, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  DEFAULT_SETTINGS, NO_ADJ, accaSet, closingFor, closingSummary, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
   type Acca, type Adj, type Game, type News, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
@@ -413,13 +413,17 @@ function Picks({ leagues }: { leagues: League[] }) {
   const staked = settled.reduce((t, x) => t + x.p.stake, 0);
   const profit = settled.reduce((t, x) => t + x.g.profit, 0);
   const name = (c: string) => leagues.find((l) => l.code === c)?.name ?? c;
+  const clv = closingSummary(picks, games);
   const shown = graded.filter((x) => (view === "settled") === (x.g.status === "won" || x.g.status === "lost"));
   if (!picks.length) return <p className="card muted">No saved picks yet. Tap + next to a price in a match, or Save acca on the Accas tab.</p>;
   return (
     <div className="stack">
       <section className="card">
         <p className="sum">Settled {settled.length} · won {settled.filter((x) => x.g.status === "won").length} · profit <strong className={profit >= 0 ? "pos" : "neg"}>{profit >= 0 ? "+" : ""}{profit.toFixed(2)}</strong> units{staked ? <> · return {((profit / staked) * 100).toFixed(1)}%</> : null}</p>
-        <p className="muted small">Saved on this phone only. Results update after each data load.</p>
+        {clv.n > 0 && (
+          <p className="sum">Beat the closing price on <strong>{clv.beat} of {clv.n}</strong> legs, average <strong className={clv.avg >= 0 ? "pos" : "neg"}>{clv.avg >= 0 ? "+" : ""}{(clv.avg * 100).toFixed(1)}%</strong></p>
+        )}
+        <p className="muted small">Saved on this phone only. Results update after each data load. Closing prices arrive with the results file, usually a few days after the match{clv.n < 30 ? "; it takes 50 or more legs before beating the close means much" : ""}.</p>
         <div className="seg" role="tablist">
           <button role="tab" aria-selected={view === "open"} className={view === "open" ? "on" : ""} onClick={() => setView("open")}>Open ({graded.length - settled.length})</button>
           <button role="tab" aria-selected={view === "settled"} className={view === "settled" ? "on" : ""} onClick={() => setView("settled")}>Settled ({settled.length})</button>
@@ -438,7 +442,9 @@ function Picks({ leagues }: { leagues: League[] }) {
                   <span className="sel">{l.label === "Home" ? l.home : l.label === "Away" ? l.away : l.label}</span>
                   <span className="muted small">{l.home} v {l.away} · {name(l.league)} · {day(l.date)}</span>
                 </a>
-                <span className="lo">{odds2(l.odds)}<small className={`st ${g.legs[i]}`}>{STATUS[g.legs[i]]}</small></span>
+                <span className="lo">{odds2(l.odds)}<small className={`st ${g.legs[i]}`}>{STATUS[g.legs[i]]}</small>
+                  {(() => { const c = closingFor(l, games.get(l.league)); return c ? <small className={l.odds > c ? "pos" : l.odds < c ? "neg" : "muted"} title="Closing price">closed {odds2(c)}</small> : null; })()}
+                </span>
               </li>
             ))}
           </ul>
@@ -547,9 +553,17 @@ function Track({ games, leagues, s, setS }: { games: Game[]; leagues: League[]; 
         </table></div>
         <p className="muted small">Log loss: lower is better; "Bookies" is the same score for the bookmakers' own prices. Guessing every result at a third scores 1.099.</p>
       </section>
+      <section className="card"><h2>Did the value bets beat the closing price?</h2>
+        {all.value.clvN ? (
+          <>
+            <p className="sum">Beat the close on <strong>{pp(all.value.beatClose / all.value.clvN)}</strong> of {all.value.clvN} bets, average <strong className={all.value.clv >= 0 ? "pos" : "neg"}>{all.value.clv >= 0 ? "+" : ""}{pp(all.value.clv / all.value.clvN)}</strong></p>
+            <p className="muted small">The closing price is the market's last word before kick-off and the best single guess at the true chance. Taking better prices than the close, on average, is the clearest sign of a real edge, and it shows long before profit does. Around zero or below means no edge, whatever the profit says.</p>
+          </>
+        ) : <p className="muted small">No closing prices loaded for this league yet. They come with results files from 2019/20 on.</p>}
+      </section>
       <section className="card"><h2>Value bets by market</h2>
-        <table className="t"><thead><tr><th className="l">Market</th><th>Bets</th><th>Profit</th><th>Return</th></tr></thead>
-          <tbody>{Object.entries(all.value.byMarket).map(([k, v]) => <tr key={k}><th scope="row" className="l">{k}</th><td>{v.bets}</td><td className={v.profit >= 0 ? "pos" : "neg"}>{v.profit.toFixed(1)}</td><td>{pp(v.profit / v.bets)}</td></tr>)}</tbody></table>
+        <table className="t"><thead><tr><th className="l">Market</th><th>Bets</th><th>Profit</th><th>Return</th><th>vs close</th></tr></thead>
+          <tbody>{Object.entries(all.value.byMarket).map(([k, v]) => <tr key={k}><th scope="row" className="l">{k}</th><td>{v.bets}</td><td className={v.profit >= 0 ? "pos" : "neg"}>{v.profit.toFixed(1)}</td><td>{pp(v.profit / v.bets)}</td><td className={v.clv >= 0 ? "pos" : "neg"}>{v.clvN ? `${v.clv >= 0 ? "+" : ""}${pp(v.clv / v.clvN)}` : "–"}</td></tr>)}</tbody></table>
       </section>
       <section className="card"><h2>Is it honest?</h2>
         <p className="muted small">When the model says a result has a given chance, how often did it happen? Close numbers mean the model can be trusted.</p>

@@ -41,6 +41,12 @@ describe("matches", () => {
     expect(rows[0]).toMatchObject({ league: "E0", date: "2025-08-16", home: "Liverpool", fthg: 4, ftag: 2, hthg: 1, hc: 6, ay: 2, oddH: 1.31, oddOver25: 1.42 });
     expect(rows[1]).toMatchObject({ home: "Nott'm Forest", oddH: 2.2, oddOver25: 1.9 });
   });
+  it("reads closing prices when the file has them", () => {
+    const csv = "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,AvgH,AvgD,AvgA,AvgCH,AvgCD,AvgCA,AvgC>2.5,AvgC<2.5\nE0,06/12/2026,A,B,2,1,2.0,3.4,3.8,1.9,3.5,4.1,1.8,2.05\n";
+    const { rows } = parseMatches(csv);
+    expect(rows[0]).toMatchObject({ closeH: 1.9, closeD: 3.5, closeA: 4.1, closeOver25: 1.8, closeUnder25: 2.05 });
+    expect(resultsSql(rows, "England", "2026-27").at(-1)).toContain("close_under25 = excluded.close_under25");
+  });
   it("reads old files with Betbrain odds and no time", () => {
     const { rows } = parseMatches(OLD);
     expect(rows[0]).toMatchObject({ date: "2005-08-13", time: null, oddD: 3.2, hthg: null });

@@ -6,6 +6,7 @@ import { fairProbs, scoreGrid, type Options } from "./engine.ts";
 export type BtGame = {
   date: string; season: string; home: string; away: string; hg: number | null; ag: number | null;
   oddH: number | null; oddD: number | null; oddA: number | null; oddOver: number | null; oddUnder: number | null;
+  closeH?: number | null; closeD?: number | null; closeA?: number | null; closeOver?: number | null; closeUnder?: number | null;
 };
 export type BtParams = Options & { rho: number; blend: number };
 export type ValueRule = { minEdge: number; maxEdge: number; minProb: number };
@@ -94,7 +95,8 @@ export function score(rows: BtRow[], rule: ValueRule) {
   let n = 0, llModel = 0, hits = 0, brier = 0;
   let nm = 0, llOurs = 0, llMkt = 0;
   const buckets = Array.from({ length: 10 }, () => ({ n: 0, p: 0, won: 0 }));
-  const value = { bets: 0, won: 0, profit: 0, byMarket: {} as Record<string, { bets: number; profit: number }> };
+  // clv: how the price taken compares with the closing price (taken / closing - 1). Positive on average = a real edge.
+  const value = { bets: 0, won: 0, profit: 0, clvN: 0, clv: 0, beatClose: 0, byMarket: {} as Record<string, { bets: number; profit: number; clvN: number; clv: number }> };
   for (const r of rows) {
     n++;
     llModel += ll(r.p[r.outcome]);
@@ -106,18 +108,23 @@ export function score(rows: BtRow[], rule: ValueRule) {
     });
     if (r.market) { nm++; llOurs += ll(r.p[r.outcome]); llMkt += ll(r.market[r.outcome]); }
     const g = r.game;
-    const bets: [string, number, number | null, boolean][] = [
-      ["Home", r.p[0], g.oddH, r.outcome === 0], ["Draw", r.p[1], g.oddD, r.outcome === 1], ["Away", r.p[2], g.oddA, r.outcome === 2],
-      ["Over 2.5", r.pOver, g.oddOver, r.over25], ["Under 2.5", 1 - r.pOver, g.oddUnder, !r.over25],
+    const bets: [string, number, number | null, boolean, number | null | undefined][] = [
+      ["Home", r.p[0], g.oddH, r.outcome === 0, g.closeH], ["Draw", r.p[1], g.oddD, r.outcome === 1, g.closeD], ["Away", r.p[2], g.oddA, r.outcome === 2, g.closeA],
+      ["Over 2.5", r.pOver, g.oddOver, r.over25, g.closeOver], ["Under 2.5", 1 - r.pOver, g.oddUnder, !r.over25, g.closeUnder],
     ];
-    for (const [label, p, odds, won] of bets) {
+    for (const [label, p, odds, won, close] of bets) {
       if (!odds) continue;
       const ev = p * odds - 1;
       if (ev < rule.minEdge || ev > rule.maxEdge || p < rule.minProb) continue;
       const profit = won ? odds - 1 : -1;
       value.bets++; value.won += won ? 1 : 0; value.profit += profit;
-      const m = (value.byMarket[label] ??= { bets: 0, profit: 0 });
+      const m = (value.byMarket[label] ??= { bets: 0, profit: 0, clvN: 0, clv: 0 });
       m.bets++; m.profit += profit;
+      if (close) {
+        const c = odds / close - 1;
+        value.clvN++; value.clv += c; value.beatClose += c > 0 ? 1 : 0;
+        m.clvN++; m.clv += c;
+      }
     }
   }
   return {
