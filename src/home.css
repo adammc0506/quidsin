@@ -24,6 +24,17 @@ body.home .tally { color: var(--espresso); width: 68px; height: 42px; margin-bot
 body.home h1 { font-size: clamp(2.5rem, 7vw, 3.6rem); letter-spacing: -0.015em; color: var(--espresso); position: relative; }
 body.home .lede { color: var(--soft); font-size: 1.06rem; line-height: 1.6; max-width: 34ch; position: relative; }
 
+/* ---------- groups ---------- */
+body.home .jump { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+body.home .jump::-webkit-scrollbar { display: none; }
+body.home .jump a { flex: none; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--edge); background: #fff; color: var(--espresso); font-weight: 620; text-decoration: none; }
+body.home .jump a:hover { border-color: var(--espresso); }
+body.home .group { padding-top: 22px; scroll-margin-top: 12px; }
+body.home .group + .group { margin-top: 18px; border-top: 1.5px dashed var(--edge); }
+body.home .group h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(1.6rem, 4.5vw, 2rem); color: var(--espresso); letter-spacing: -0.01em; }
+body.home .gnote { color: var(--soft); margin: 4px 0 14px; max-width: 52ch; }
+@media (prefers-reduced-motion: no-preference) { :root:has(body.home) { scroll-behavior: smooth; } }
+
 /* ---------- cards ---------- */
 body.home .items { display: grid; grid-template-columns: 1fr; gap: 20px; padding: 6px 0 8px; }
 body.home .items li + li { border: 0; }

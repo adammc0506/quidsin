@@ -48,7 +48,23 @@
           <p class="lede">Free tools for groups. Share one code and everyone is in. No sign-up.</p>
         </header>
 
-        <ul class="items">
+        <section id="mine" class="mine" aria-labelledby="mine-h" hidden>
+          <h2 id="mine-h">My stuff</h2>
+          <p class="fine">Saved on this phone only. Clear your browser data and these links go with it.</p>
+          <ul id="mine-list"></ul>
+        </section>
+
+        <nav class="jump" aria-label="Jump to a group">
+          <a href="#money">Split the cost</a>
+          <a href="#organise">Plan and organise</a>
+          <a href="#score">Keep score</a>
+          <a href="#matchday">Match day</a>
+        </nav>
+
+        <section class="group" id="money" aria-labelledby="money-h">
+          <h2 id="money-h">Split the cost</h2>
+          <p class="gnote">Bills, trips and collections. Tab &amp; Tally only does the maths; money goes between you.</p>
+          <ul class="items">
           <li>
             <a class="item" href="/quidsin/">
               <span class="name">QuidsIn</span>
@@ -56,15 +72,6 @@
               <span class="what">Split bills and see who owes who. Works out the fewest payments to settle up.</span>
               <span class="open">Open QuidsIn</span>
               <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="10" y="32" width="62" height="42" rx="9" fill="#5A3296" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 44h62" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="50" y="49" width="26" height="15" rx="7" fill="#7B54B8" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="56.5" r="3" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="20" r="10" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="34" y="23.8" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="12" fill="#2A1E17">£</text><circle cx="56" cy="13" r="9" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="56" y="16.4" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="10" fill="#2A1E17">£</text><circle cx="77" cy="25" r="8" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="77" y="28.0" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="9" fill="#2A1E17">£</text></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/santa/">
-              <span class="name">Secret Santa</span>
-              <span class="price">£0.00</span>
-              <span class="what">Draw names. Each person sees only who they're buying for, with wishlists.</span>
-              <span class="open santa">Open Secret Santa</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="42" width="48" height="32" rx="4" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="32" width="56" height="13" rx="4" fill="#F9D766" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 32v42" stroke="#125038" stroke-width="9"/><path d="M32 32v42" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0"/><path d="M32 32c-6-14-18-12-14-5 2 4 10 5 14 5zM32 32c6-14 18-12 14-5-2 4-10 5-14 5z" fill="#1E7A55" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32" r="4" fill="#125038" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 22h16v26c0 5 8 7 8 14 0 6-5 10-12 10-9 0-12-6-12-14z" fill="#D8352F" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 22h16v8H66z" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
           </li>
           <li>
@@ -76,58 +83,20 @@
               <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><path d="M30 40h36v8c0 2 2 4 2 8v14c0 5-4 8-8 8H36c-4 0-8-3-8-8V56c0-4 2-6 2-8z" fill="#DCEFF2" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="33" width="40" height="8" rx="3" fill="#B8CED3" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="68" r="5" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="70" r="5" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="60" r="5" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 12c6-4 14-4 18 2l4 8c1 3-1 5-4 5l-12-2c-6-1-9-8-6-13z" fill="#E9B48C" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 12c-6-4-14-4-18 2l-4 8c-1 3 1 5 4 5l12-2c6-1 9-8 6-13z" fill="#E9B48C" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="22" r="5" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="56" cy="14" r="5" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
           </li>
+          </ul>
+        </section>
+
+        <section class="group" id="organise" aria-labelledby="organise-h">
+          <h2 id="organise-h">Plan and organise</h2>
+          <p class="gnote">Who's in, when it suits, who buys what.</p>
+          <ul class="items">
           <li>
-            <a class="item" href="/tally/">
-              <span class="name">Tally</span>
+            <a class="item" href="/santa/">
+              <span class="name">Secret Santa</span>
               <span class="price">£0.00</span>
-              <span class="what">Keep score for game nights, leagues and quizzes.</span>
-              <span class="open score">Open Tally</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="16" y="12" width="64" height="68" rx="7" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="6" width="32" height="14" rx="5" fill="#B04A12" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><g stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M28 36v14M36 36v14M44 36v14M52 36v14"/><path d="M25 48 56 38" stroke="#E8A317"/><path d="M28 62v10M36 62v10M44 62v10"/></g><circle cx="66" cy="68" r="4" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/killerpool/">
-              <span class="name">Killer Pool</span>
-              <span class="price">£0.00</span>
-              <span class="what">Set the lives and house rules, deal the balls and track who's still in.</span>
-              <span class="open killer">Open Killer Pool</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><circle cx="34" cy="50" r="20" fill="#0E4D8A" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="50" r="8" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="34" y="54" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="11" fill="#2A1E17">8</text><circle cx="70" cy="62" r="13" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="62" r="5" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 20 90 6" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="5"/></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/pickers/">
-              <span class="name">Pickers</span>
-              <span class="price">£0.00</span>
-              <span class="what">Pick a name, split into fair teams, shuffle the order, flip a coin.</span>
-              <span class="open pickers">Open Pickers</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="26" width="42" height="42" rx="9" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-10 29 47)"/><g fill="#2A1E17" transform="rotate(-10 29 47)"><circle cx="19" cy="37" r="3.5"/><circle cx="39" cy="37" r="3.5"/><circle cx="29" cy="47" r="3.5"/><circle cx="19" cy="57" r="3.5"/><circle cx="39" cy="57" r="3.5"/></g><circle cx="70" cy="56" r="17" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="56" r="11" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/sweepstake/">
-              <span class="name">Sweepstake</span>
-              <span class="price">£0.00</span>
-              <span class="what">Draw teams or horses to everyone fairly, and see who's still in.</span>
-              <span class="open sweep">Open Sweepstake</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="30" width="40" height="30" rx="4" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-14 28 45)"/><rect x="26" y="26" width="40" height="30" rx="4" fill="#4FA77B" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(4 46 41)"/><rect x="44" y="34" width="40" height="30" rx="4" fill="#F28FA8" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(16 64 49)"/><path d="M52 44h22M52 52h14" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate(16 64 49)"/></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/quiz/">
-              <span class="name">Quiz night</span>
-              <span class="price">£0.00</span>
-              <span class="what">Score every team round by round and share a live leaderboard.</span>
-              <span class="open quiz">Open Quiz night</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><path d="M12 12h58a8 8 0 0 1 8 8v28a8 8 0 0 1-8 8H40l-14 14V56H12a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z" fill="#8E6BD0" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 0)"/><text x="42" y="46" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="34" fill="#FFFFFF" stroke="#2A1E17" stroke-width="1.5">?</text><path d="M74 58l14-14 6 6-14 14-8 2z" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </li>
-          <li>
-            <a class="item" href="/league/">
-              <span class="name">League</span>
-              <span class="price">£0.00</span>
-              <span class="what">Enter results and the table works itself out. Fixtures made for you.</span>
-              <span class="open league">Open League</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="30" y="34" width="26" height="40" fill="#0F3D5E" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="48" width="26" height="26" fill="#2F6F9A" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="56" y="56" width="26" height="18" fill="#5C93BA" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><g font-family="Georgia,serif" font-weight="700" font-size="14" fill="#FFFFFF" text-anchor="middle"><text x="43" y="58">1</text><text x="17" y="68">2</text><text x="69" y="70">3</text></g><path d="M43 12l3.6 7.4 8.1 1.1-5.9 5.7 1.4 8.1L43 30.2l-7.2 3.9 1.4-8.1-5.9-5.7 8.1-1.1z" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="what">Draw names. Each person sees only who they're buying for, with wishlists.</span>
+              <span class="open santa">Open Secret Santa</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="42" width="48" height="32" rx="4" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="32" width="56" height="13" rx="4" fill="#F9D766" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 32v42" stroke="#125038" stroke-width="9"/><path d="M32 32v42" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0"/><path d="M32 32c-6-14-18-12-14-5 2 4 10 5 14 5zM32 32c6-14 18-12 14-5-2 4-10 5-14 5z" fill="#1E7A55" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32" r="4" fill="#125038" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 22h16v26c0 5 8 7 8 14 0 6-5 10-12 10-9 0-12-6-12-14z" fill="#D8352F" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 22h16v8H66z" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
           </li>
           <li>
@@ -158,21 +127,28 @@
             </a>
           </li>
           <li>
-            <a class="item" href="/predictions/">
-              <span class="name">Predictions</span>
+            <a class="item" href="/pickers/">
+              <span class="name">Pickers</span>
               <span class="price">£0.00</span>
-              <span class="what">Everyone predicts the scores before kick-off. The table keeps itself.</span>
-              <span class="open pred">Open Predictions</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><circle cx="34" cy="44" r="24" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 30l9 7-3 11H28l-3-11z" fill="#6D1A36" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 30v-9M43 37l9-4M40 48l6 8M28 48l-6 8M25 37l-9-4" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="60" y="14" width="30" height="22" rx="5" fill="#F2C94C" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="75" y="30" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="12" fill="#2A1E17">2-1</text></svg>
+              <span class="what">Pick a name, split into fair teams, shuffle the order, flip a coin.</span>
+              <span class="open pickers">Open Pickers</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="26" width="42" height="42" rx="9" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-10 29 47)"/><g fill="#2A1E17" transform="rotate(-10 29 47)"><circle cx="19" cy="37" r="3.5"/><circle cx="39" cy="37" r="3.5"/><circle cx="29" cy="47" r="3.5"/><circle cx="19" cy="57" r="3.5"/><circle cx="39" cy="57" r="3.5"/></g><circle cx="70" cy="56" r="17" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="56" r="11" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
             </a>
           </li>
+          </ul>
+        </section>
+
+        <section class="group" id="score" aria-labelledby="score-h">
+          <h2 id="score-h">Keep score</h2>
+          <p class="gnote">Games night, the pub, the club.</p>
+          <ul class="items">
           <li>
-            <a class="item" href="/knockout/">
-              <span class="name">Knockout</span>
+            <a class="item" href="/tally/">
+              <span class="name">Tally</span>
               <span class="price">£0.00</span>
-              <span class="what">Draw a bracket for pool, darts or FIFA. Tap the winners; they move on.</span>
-              <span class="open ko">Open Knockout</span>
-              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><path d="M6 14h18v14h12M6 42h18V28M6 56h18v14h12M6 84h18V70" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 28h14v21h10M36 70h14V49" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 36h20v6c0 8-4 13-10 13s-10-5-10-13z" fill="#E4B22E" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 55v9M69 68h14" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 40c-6 0-6 8 0 9M86 40c6 0 6 8 0 9" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="what">Keep score for game nights, leagues and quizzes.</span>
+              <span class="open score">Open Tally</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="16" y="12" width="64" height="68" rx="7" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="32" y="6" width="32" height="14" rx="5" fill="#B04A12" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><g stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M28 36v14M36 36v14M44 36v14M52 36v14"/><path d="M25 48 56 38" stroke="#E8A317"/><path d="M28 62v10M36 62v10M44 62v10"/></g><circle cx="66" cy="68" r="4" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
           </li>
           <li>
@@ -184,13 +160,70 @@
               <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><circle cx="40" cy="44" r="30" fill="#17402E" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="44" r="21" fill="#F7F4EA" stroke="#C0262D" stroke-width="4"/><circle cx="40" cy="44" r="11" fill="#17402E" stroke="#C0262D" stroke-width="3"/><circle cx="40" cy="44" r="3.5" fill="#C0262D"/><path d="M42 42 82 10" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 8l10-2-2 10-6-1z" fill="#F0C445" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
           </li>
-        </ul>
-
-        <section id="mine" class="mine" aria-labelledby="mine-h" hidden>
-          <h2 id="mine-h">My stuff</h2>
-          <p class="fine">Saved on this phone only. Clear your browser data and these links go with it.</p>
-          <ul id="mine-list"></ul>
+          <li>
+            <a class="item" href="/killerpool/">
+              <span class="name">Killer Pool</span>
+              <span class="price">£0.00</span>
+              <span class="what">Set the lives and house rules, deal the balls and track who's still in.</span>
+              <span class="open killer">Open Killer Pool</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><circle cx="34" cy="50" r="20" fill="#0E4D8A" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="50" r="8" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="34" y="54" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="11" fill="#2A1E17">8</text><circle cx="70" cy="62" r="13" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="62" r="5" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 20 90 6" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="5"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="item" href="/quiz/">
+              <span class="name">Quiz night</span>
+              <span class="price">£0.00</span>
+              <span class="what">Score every team round by round and share a live leaderboard.</span>
+              <span class="open quiz">Open Quiz night</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><path d="M12 12h58a8 8 0 0 1 8 8v28a8 8 0 0 1-8 8H40l-14 14V56H12a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z" fill="#8E6BD0" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 0)"/><text x="42" y="46" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="34" fill="#FFFFFF" stroke="#2A1E17" stroke-width="1.5">?</text><path d="M74 58l14-14 6 6-14 14-8 2z" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="item" href="/league/">
+              <span class="name">League</span>
+              <span class="price">£0.00</span>
+              <span class="what">Enter results and the table works itself out. Fixtures made for you.</span>
+              <span class="open league">Open League</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="30" y="34" width="26" height="40" fill="#0F3D5E" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="48" width="26" height="26" fill="#2F6F9A" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="56" y="56" width="26" height="18" fill="#5C93BA" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><g font-family="Georgia,serif" font-weight="700" font-size="14" fill="#FFFFFF" text-anchor="middle"><text x="43" y="58">1</text><text x="17" y="68">2</text><text x="69" y="70">3</text></g><path d="M43 12l3.6 7.4 8.1 1.1-5.9 5.7 1.4 8.1L43 30.2l-7.2 3.9 1.4-8.1-5.9-5.7 8.1-1.1z" fill="#F2B632" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="item" href="/knockout/">
+              <span class="name">Knockout</span>
+              <span class="price">£0.00</span>
+              <span class="what">Draw a bracket for pool, darts or FIFA. Tap the winners; they move on.</span>
+              <span class="open ko">Open Knockout</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><path d="M6 14h18v14h12M6 42h18V28M6 56h18v14h12M6 84h18V70" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 28h14v21h10M36 70h14V49" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 36h20v6c0 8-4 13-10 13s-10-5-10-13z" fill="#E4B22E" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 55v9M69 68h14" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 40c-6 0-6 8 0 9M86 40c6 0 6 8 0 9" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </li>
+          </ul>
         </section>
+
+        <section class="group" id="matchday" aria-labelledby="matchday-h">
+          <h2 id="matchday-h">Match day</h2>
+          <p class="gnote">For the football, the World Cup and the big race.</p>
+          <ul class="items">
+          <li>
+            <a class="item" href="/predictions/">
+              <span class="name">Predictions</span>
+              <span class="price">£0.00</span>
+              <span class="what">Everyone predicts the scores before kick-off. The table keeps itself.</span>
+              <span class="open pred">Open Predictions</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><circle cx="34" cy="44" r="24" fill="#FFFFFF" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 30l9 7-3 11H28l-3-11z" fill="#6D1A36" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 30v-9M43 37l9-4M40 48l6 8M28 48l-6 8M25 37l-9-4" fill="none" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="60" y="14" width="30" height="22" rx="5" fill="#F2C94C" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="75" y="30" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="12" fill="#2A1E17">2-1</text></svg>
+            </a>
+          </li>
+          <li>
+            <a class="item" href="/sweepstake/">
+              <span class="name">Sweepstake</span>
+              <span class="price">£0.00</span>
+              <span class="what">Draw teams or horses to everyone fairly, and see who's still in.</span>
+              <span class="open sweep">Open Sweepstake</span>
+              <svg class="art" viewBox="0 0 96 84" aria-hidden="true" focusable="false"><rect x="8" y="30" width="40" height="30" rx="4" fill="#F4C542" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-14 28 45)"/><rect x="26" y="26" width="40" height="30" rx="4" fill="#4FA77B" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(4 46 41)"/><rect x="44" y="34" width="40" height="30" rx="4" fill="#F28FA8" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(16 64 49)"/><path d="M52 44h22M52 52h14" stroke="#2A1E17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate(16 64 49)"/></svg>
+            </a>
+          </li>
+          </ul>
+        </section>
+
 
         <footer class="total">
           <p class="sum"><span>Total</span><span class="money">£0.00</span></p>
