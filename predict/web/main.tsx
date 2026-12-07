@@ -5,7 +5,7 @@ import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
 import { accaBacktest, replay, score, type BtParams, type BtRow } from "../backtest.ts";
 import {
-  DEFAULT_SETTINGS, NO_ADJ, acca, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  DEFAULT_SETTINGS, NO_ADJ, accaSet, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
   type Acca, type Adj, type Game, type News, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
@@ -363,9 +363,15 @@ function AccaCard({ a, title, leagues }: { a: Acca | null; title: string; league
 function Accas({ all, leagues, chosen, s }: { all: Game[][] | null; leagues: League[]; chosen: string[]; s: Settings }) {
   const [scope, setScope] = useState("MINE");
   const [size, setSize] = useState(3);
+  const [skipOpen, setSkipOpen] = useState(true);
+  const { picks } = useContext(PicksCtx);
+  // Matches in saved picks that haven't been played yet.
+  const today = new Date().toISOString().slice(0, 10);
+  const openFixtures = useMemo(() => new Set(picks.flatMap((p) => p.legs.filter((l) => l.date >= today).map((l) => fixtureKey(l)))), [picks, today]);
   const pool = useMemo(() => (all ? legs(all, s) : []), [all, s]);
   if (!all) return <p className="muted pad">Loading every league…</p>;
   const scoped = scope === "ALL" ? pool : scope === "MINE" ? pool.filter((l) => chosen.includes(l.league)) : pool.filter((l) => l.league === scope);
+  const set = accaSet(scoped, s, skipOpen ? openFixtures : new Set());
   return (
     <div className="stack">
       <section className="card">
@@ -379,8 +385,10 @@ function Accas({ all, leagues, chosen, s }: { all: Game[][] | null; leagues: Lea
         </div>
         <p className="muted small">{new Set(scoped.map((l) => l.game.date + l.game.home)).size} fixtures in the next {s.accaDays} days. One leg per match; markets with bookmaker odds only (1X2 and over/under 2.5).</p>
       </section>
-      <AccaCard a={acca(scoped, size, "value", s)} title={`${size}-fold value acca`} leagues={leagues} />
-      <AccaCard a={acca(scoped, size, "likely", s)} title={`${size}-fold most likely`} leagues={leagues} />
+      <label className="tick small"><input type="checkbox" checked={skipOpen} onChange={(e) => setSkipOpen(e.target.checked)} /> Leave out matches already in my open picks{openFixtures.size ? ` (${openFixtures.size})` : ""}</label>
+      <AccaCard a={set[`value${size}` as "value3"]} title={`${size}-fold value acca`} leagues={leagues} />
+      <AccaCard a={set[`likely${size}` as "likely3"]} title={`${size}-fold most likely`} leagues={leagues} />
+      <p className="muted small">No match appears in more than one of these accas (3 and 5 legs, value and most likely), so one result can't sink two.</p>
       <p className="muted small">Each leg's bookmaker margin multiplies in an acca, so a "most likely" acca usually has negative EV. The value acca only uses legs the model rates as value, and is still a long shot.</p>
     </div>
   );
@@ -393,7 +401,12 @@ function Picks({ leagues }: { leagues: League[] }) {
   const [view, setView] = useState<"open" | "settled">("open");
   const codes = useMemo(() => [...new Set(picks.flatMap((p) => p.legs.map((l) => l.league)))], [picks]);
   useEffect(() => {
-    Promise.all(codes.map((c) => loadGames(c).then((g) => [c, g] as const).catch(() => [c, [] as Game[]] as const))).then((r) => setGames(new Map(r)));
+    const go = () => Promise.all(codes.map((c) => loadGames(c).then((g) => [c, g] as const).catch(() => [c, [] as Game[]] as const))).then((r) => setGames(new Map(r)));
+    go();
+    const t = setInterval(go, 5 * 60_000);
+    const back = () => { if (document.visibilityState === "visible") go(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
   }, [codes]);
   const graded = picks.map((p) => ({ p, g: gradePick(p, games) }));
   const settled = graded.filter((x) => x.g.status === "won" || x.g.status === "lost");

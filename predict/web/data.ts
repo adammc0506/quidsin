@@ -77,11 +77,14 @@ export const loadParams = () => get<TunedReport | null>("/api/params");
 export const loadStatus = () => get<{ loads: { at: string; note: string }[]; unmapped: { country: string; name: string; league: string; firstSeen: string }[]; newsUnmatched: { league: string; name: string }[] }>("/api/status");
 const gameCache = new Map<string, Promise<Game[]>>();
 /** Cached per page visit, so switching tabs doesn't fetch the same league twice. */
+const loadedAt = new Map<string, number>();
+/** Results are kept for 5 minutes, so a page left open still picks up new scores. */
 export function loadGames(league: string): Promise<Game[]> {
   let p = gameCache.get(league);
-  if (!p) {
+  if (!p || Date.now() - (loadedAt.get(league) ?? 0) > 5 * 60_000) {
     p = fetchGames(league);
     gameCache.set(league, p);
+    loadedAt.set(league, Date.now());
     p.catch(() => gameCache.delete(league));
   }
   return p;
@@ -241,16 +244,17 @@ export function legs(all: Game[][], s: Settings): Leg[] {
   return out;
 }
 
-const key = (l: Leg) => `${l.league}|${l.game.date}|${l.game.home}|${l.game.away}`;
+const key = (l: Leg) => fixtureKey(l.game);
 
 /**
  * Picks n legs from different matches. "likely": highest model probability (the safest-looking acca).
  * "value": legs inside the value band, best EV first. Matches are independent, so probabilities multiply.
  */
-export function acca(pool: Leg[], n: number, mode: "likely" | "value", s: Settings): Acca | null {
+/** `avoid`: fixtures (league|date|home|away) already used elsewhere, so one result can't sink two accas. */
+export function acca(pool: Leg[], n: number, mode: "likely" | "value", s: Settings, avoid: Set<string> = new Set()): Acca | null {
   const cands = mode === "value" ? pool.filter((l) => isValue(l, s)).sort((a, b) => b.ev - a.ev) : [...pool].sort((a, b) => b.p - a.p || b.ev - a.ev);
   const chosen: Leg[] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(avoid);
   for (const l of cands) {
     if (used.has(key(l))) continue;
     chosen.push(l);
@@ -263,6 +267,21 @@ export function acca(pool: Leg[], n: number, mode: "likely" | "value", s: Settin
   const b = odds - 1;
   const stake = Math.max(0, ((b * p - (1 - p)) / b) * s.kellyFraction);
   return { legs: chosen, odds, p, ev: p * odds - 1, stake };
+}
+
+/**
+ * The four suggested accas, built in a fixed order so none shares a match with another or with `avoid`
+ * (matches already in open picks). The same set comes back whichever size is on screen.
+ */
+export function accaSet(pool: Leg[], s: Settings, avoid: Set<string>) {
+  const taken = new Set(avoid);
+  const out: Record<string, Acca | null> = {};
+  for (const [mode, n] of [["value", 5], ["value", 3], ["likely", 5], ["likely", 3]] as const) {
+    const a = acca(pool, n, mode, s, taken);
+    if (a) for (const l of a.legs) taken.add(key(l));
+    out[`${mode}${n}`] = a;
+  }
+  return out as { value5: Acca | null; value3: Acca | null; likely5: Acca | null; likely3: Acca | null };
 }
 
 // ---------------- saved picks (kept on this phone only) ----------------

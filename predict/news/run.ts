@@ -35,7 +35,9 @@ type Top = { player: { id: number; name: string }; statistics: { team: { id: num
 const sql: string[] = [];
 const dayAt = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const days = [dayAt(0), dayAt(1)];
-const scoreDays = [dayAt(-1), dayAt(0), dayAt(1)]; // yesterday's and today's finished games give live scores
+// --scores: a light run for results only (2 requests), used hourly while matches are on. Full runs also do team news.
+const SCORES_ONLY = process.argv.includes("--scores");
+const scoreDays = SCORES_ONLY ? [dayAt(-1), dayAt(0)] : [dayAt(-1), dayAt(0), dayAt(1)]; // yesterday's and today's finished games give live scores
 const fixturesOn = new Map<string, Fx[]>();
 
 // 1. Fixtures: find every API team in our leagues so it can be matched to ours.
@@ -81,9 +83,9 @@ for (const fx of fixturesOn.values()) {
 if (scored) sql.push(`INSERT INTO loads (at, note) VALUES ('${new Date().toISOString()}', 'Live scores: ${scored} finished games');`);
 
 // 2. Injuries and suspensions for the same days.
-sql.push("DELETE FROM injuries;"); // replaced in full each run; past absences aren't needed
 let injured = 0;
-for (const day of days) {
+if (!SCORES_ONLY) sql.push("DELETE FROM injuries;"); // replaced in full each run; past absences aren't needed
+for (const day of SCORES_ONLY ? [] : days) {
   for (const i of await api<Inj>(`/injuries?date=${day}`)) {
     const code = CODE.get(i.league.id);
     if (!code) continue;
