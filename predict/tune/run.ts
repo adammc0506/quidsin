@@ -6,7 +6,8 @@ import type { BtGame } from "../backtest.ts";
 import { tune } from "./tune.ts";
 
 const sql = `SELECT m.league, m.date, m.season, h.name AS home, a.name AS away, m.fthg AS hg, m.ftag AS ag,
-  m.odd_h AS oddH, m.odd_d AS oddD, m.odd_a AS oddA, m.odd_over25 AS oddOver, m.odd_under25 AS oddUnder
+  m.odd_h AS oddH, m.odd_d AS oddD, m.odd_a AS oddA, m.odd_over25 AS oddOver, m.odd_under25 AS oddUnder,
+  m.close_h AS closeH, m.close_d AS closeD, m.close_a AS closeA, m.close_over25 AS closeOver, m.close_under25 AS closeUnder
   FROM matches m JOIN teams h ON h.id = m.home_id JOIN teams a ON a.id = m.away_id WHERE m.fthg IS NOT NULL`;
 const raw = execFileSync("npx", ["wrangler", "d1", "execute", "predict", "--remote", "--json", "-c", "predict/wrangler.toml", "--command", sql], { maxBuffer: 1 << 30, encoding: "utf8" });
 const rows = JSON.parse(raw)[0].results as (BtGame & { league: string })[];
