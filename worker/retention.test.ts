@@ -39,6 +39,21 @@ describe("retention", () => {
     expect(extend(t0, expiryFor(t0, 90), false).ok).toBe(false);
   });
 
+  it("accepts longer choices only when the tool allows them", () => {
+    const season = [30, 90, 180, 300];
+    expect(parseRetention(300, season)).toBe(300);
+    expect(parseRetention(180, season)).toBe(180);
+    expect(parseRetention(300)).toBeNull();
+    expect(parseRetention(120, season)).toBeNull();
+    expect(parseRetention(undefined, season)).toBe(30);
+  });
+
+  it("extends a season league up to its own cap", () => {
+    expect(extend(t0, expiryFor(t0, 90), false, 300)).toEqual({ ok: true, expiresMs: expiryFor(t0, 90) + 30 * DAY_MS });
+    expect(extend(t0, expiryFor(t0, 300), false, 300).ok).toBe(false);
+    expect(extend(t0, t0 + 290 * DAY_MS, false, 300)).toEqual({ ok: true, expiresMs: t0 + 300 * DAY_MS });
+  });
+
   it("caps an extension at 90 days from creation", () => {
     const exp = t0 + 80 * DAY_MS; // e.g. an older group
     const r = extend(t0, exp, false);

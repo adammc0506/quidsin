@@ -92,19 +92,21 @@ export async function syncLeagues(env: FeedEnv, leagueId?: string) {
       `INSERT OR IGNORE INTO pred_matches (id, league_id, home, away, kickoff, ext_id)
        SELECT lower(hex(randomblob(16))), l.id, f.home, f.away, f.kickoff, f.ext_id
        FROM feed_matches f JOIN pred_leagues l ON l.comp = f.comp
-       WHERE l.expires_at > ? AND f.kickoff >= l.created_at AND f.status NOT IN ('CANCELLED', 'AWARDED')${only}`,
+       WHERE l.expires_at > ? AND l.ended_at IS NULL AND f.kickoff >= l.created_at AND f.status NOT IN ('CANCELLED', 'AWARDED')${only}`,
     ).bind(...args(t)),
     db.prepare(
       `UPDATE pred_matches SET kickoff = f.kickoff, home = f.home, away = f.away
        FROM feed_matches f
        WHERE f.ext_id = pred_matches.ext_id AND pred_matches.home_goals IS NULL AND pred_matches.kickoff > ?
          AND (f.kickoff IS NOT pred_matches.kickoff OR f.home IS NOT pred_matches.home OR f.away IS NOT pred_matches.away)
+         AND pred_matches.league_id IN (SELECT id FROM pred_leagues WHERE ended_at IS NULL)
          ${leagueId ? "AND pred_matches.league_id = ?" : ""}`,
     ).bind(...args(t)),
     db.prepare(
       `UPDATE pred_matches SET home_goals = f.home_goals, away_goals = f.away_goals
        FROM feed_matches f
        WHERE f.ext_id = pred_matches.ext_id AND pred_matches.home_goals IS NULL AND f.status = 'FINISHED' AND f.home_goals IS NOT NULL
+         AND pred_matches.league_id IN (SELECT id FROM pred_leagues WHERE ended_at IS NULL)
          ${leagueId ? "AND pred_matches.league_id = ?" : ""}`,
     ).bind(...(leagueId ? [leagueId] : [])),
   ]);
@@ -115,7 +117,7 @@ export async function runFeed(env: FeedEnv): Promise<string> {
   if (!env.FD_TOKEN) return "Feed off: no FD_TOKEN";
   const comps = await env.PRED.prepare(
     `SELECT l.comp, MIN(COALESCE(r.fetched_at, '')) AS last FROM pred_leagues l LEFT JOIN feed_runs r ON r.comp = l.comp
-     WHERE l.comp IS NOT NULL AND l.expires_at > ? GROUP BY l.comp ORDER BY last LIMIT ?`,
+     WHERE l.comp IS NOT NULL AND l.ended_at IS NULL AND l.expires_at > ? GROUP BY l.comp ORDER BY last LIMIT ?`,
   ).bind(now(), PER_RUN).all<{ comp: string }>();
   const notes: string[] = [];
   for (const { comp } of comps.results) notes.push(`${comp}: ${(await fetchComp(env, comp)).note}`);

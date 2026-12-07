@@ -15,9 +15,12 @@ const REF_RE = refPattern("PL");
 const TOKEN_RE = /^[0-9a-z]{32}$/;
 const MAX_MATCHES = 500;
 const MAX_PLAYERS = 200;
+/** Predictions can be kept for a whole season: 30 days, 3 months, 6 months or 10 months. One extra month is allowed up to the 10-month cap. */
+const KEEP_DAYS = [30, 90, 180, 300];
+const MAX_KEEP = 300;
 
-type LeagueRow = { id: string; reference: string; name: string; about: string; exact_points: number; result_points: number; comp: string | null; created_at: string; expires_at: string; extended: number };
-const COLS = "id, reference, name, about, exact_points, result_points, comp, created_at, expires_at, extended";
+type LeagueRow = { id: string; reference: string; name: string; about: string; exact_points: number; result_points: number; comp: string | null; created_at: string; expires_at: string; extended: number; ended_at: string | null };
+const COLS = "id, reference, name, about, exact_points, result_points, comp, created_at, expires_at, extended, ended_at";
 type MatchRow = { id: string; home: string; away: string; kickoff: string; home_goals: number | null; away_goals: number | null };
 
 function live(l: LeagueRow | null, missing = "Prediction league not found"): LeagueRow {
@@ -40,9 +43,10 @@ async function view(env: PredEnv, l: LeagueRow, role: "public" | "admin" | "me",
   const players = ps.results as { id: string; name: string }[];
   const picks = ks.results as { playerId: string; matchId: string; home: number; away: number }[];
   const t = Date.now();
-  const open = new Set(matches.filter((m) => started(m, t)).map((m) => m.id));
+  // Once the organiser has ended the league every match is closed, so everyone's picks are shown.
+  const open = new Set(matches.filter((m) => l.ended_at !== null || started(m, t)).map((m) => m.id));
   const out: Record<string, unknown> = {
-    reference: l.reference, name: l.name, about: l.about, exactPoints: l.exact_points, resultPoints: l.result_points, expiresAt: l.expires_at,
+    reference: l.reference, name: l.name, about: l.about, exactPoints: l.exact_points, resultPoints: l.result_points, expiresAt: l.expires_at, endedAt: l.ended_at,
     comp: l.comp, compName: l.comp ? COMPETITIONS[l.comp] ?? l.comp : null,
     matches: matches.map((m) => ({ id: m.id, home: m.home, away: m.away, kickoff: m.kickoff, homeGoals: m.home_goals, awayGoals: m.away_goals, locked: open.has(m.id) })),
     players,
@@ -51,7 +55,7 @@ async function view(env: PredEnv, l: LeagueRow, role: "public" | "admin" | "me",
     picks: picks.filter((k) => open.has(k.matchId) || k.playerId === meId),
     pickCounts: Object.fromEntries(matches.map((m) => [m.id, picks.filter((k) => k.matchId === m.id).length])),
   };
-  if (role === "admin") out.canExtend = extend(Date.parse(l.created_at), Date.parse(l.expires_at), l.extended === 1).ok;
+  if (role === "admin") out.canExtend = extend(Date.parse(l.created_at), Date.parse(l.expires_at), l.extended === 1, MAX_KEEP).ok;
   if (meId) out.meId = meId;
   return json(out);
 }
@@ -74,8 +78,8 @@ async function create(env: PredEnv, req: Request) {
   if (![exact, result].every((x) => Number.isInteger(x) && x >= 0 && x <= 10) || exact < result) throw new HttpError(400, "Points must be 0 to 10, with an exact score worth at least a right result");
   if (!Array.isArray(b.matches) || b.matches.length > MAX_MATCHES) throw new HttpError(400, `Add up to ${MAX_MATCHES} matches`);
   const matches = b.matches.map((m, i) => cleanMatch(m, i + 1));
-  const retention = parseRetention(b.retentionDays);
-  if (!retention) throw new HttpError(400, "Leagues can be kept for 30 or 90 days");
+  const retention = parseRetention(b.retentionDays, KEEP_DAYS);
+  if (!retention) throw new HttpError(400, "Leagues can be kept for 30 days, 3 months, 6 months or 10 months");
   const comp = typeof b.comp === "string" && b.comp ? b.comp : null;
   if (comp && !COMPETITIONS[comp]) throw new HttpError(400, "That competition isn't available");
   if (comp && !env.FD_TOKEN) throw new HttpError(503, "Automatic fixtures aren't switched on yet. Add your fixtures by hand for now.");
@@ -111,7 +115,12 @@ async function byMe(env: PredEnv, token: string) {
   return { l: live(await env.PRED.prepare(`SELECT ${COLS} FROM pred_leagues WHERE id = ?`).bind(p.league_id).first<LeagueRow>()), playerId: p.id };
 }
 
+const notEnded = (l: LeagueRow) => {
+  if (l.ended_at) throw new HttpError(409, "This league has ended. The final table is still here to look at.");
+};
+
 async function join(env: PredEnv, l: LeagueRow, req: Request) {
+  notEnded(l);
   const b = await body(req);
   const name = cleanText(b.name, "Your name", 40);
   const n = await env.PRED.prepare("SELECT COUNT(*) AS n FROM pred_players WHERE league_id = ?").bind(l.id).first<{ n: number }>();
@@ -128,6 +137,7 @@ async function join(env: PredEnv, l: LeagueRow, req: Request) {
 }
 
 async function savePicks(env: PredEnv, l: LeagueRow, playerId: string, req: Request) {
+  notEnded(l);
   const b = await body(req);
   if (!Array.isArray(b.picks)) throw new HttpError(400, "Picks must be a list");
   const ms = await env.PRED.prepare("SELECT id, home, away, kickoff, home_goals, away_goals FROM pred_matches WHERE league_id = ?").bind(l.id).all<MatchRow>();
@@ -165,7 +175,15 @@ async function admin(env: PredEnv, req: Request, token: string, sub?: string, id
   const l = await byAdmin(env, token);
   const db = env.PRED;
   if (!sub && m === "GET") return view(env, l, "admin");
+  if (sub === "end" && m === "POST") {
+    // { ended: false } reopens it. Results can still be corrected while it is ended.
+    const b = await body(req);
+    const endedAt = b.ended === false ? null : now();
+    await db.prepare("UPDATE pred_leagues SET ended_at = ? WHERE id = ?").bind(endedAt, l.id).run();
+    return view(env, { ...l, ended_at: endedAt }, "admin");
+  }
   if (sub === "matches" && !id && m === "POST") {
+    notEnded(l);
     const b = await body(req);
     const list = Array.isArray(b.matches) ? b.matches : [b];
     const n = await db.prepare("SELECT COUNT(*) AS n FROM pred_matches WHERE league_id = ?").bind(l.id).first<{ n: number }>();
@@ -200,7 +218,7 @@ async function admin(env: PredEnv, req: Request, token: string, sub?: string, id
   }
   if (sub === "players" && id && m === "DELETE") { await removePlayer(env, l, id); return view(env, l, "admin"); }
   if (sub === "extend" && m === "POST") {
-    const r = extend(Date.parse(l.created_at), Date.parse(l.expires_at), l.extended === 1);
+    const r = extend(Date.parse(l.created_at), Date.parse(l.expires_at), l.extended === 1, MAX_KEEP);
     if (!r.ok) throw new HttpError(409, r.reason);
     const expiresAt = new Date(r.expiresMs).toISOString();
     await db.prepare("UPDATE pred_leagues SET expires_at = ?, extended = 1 WHERE id = ?").bind(expiresAt, l.id).run();

@@ -4,7 +4,7 @@ import "./pred.css";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { QrToggle, FundPromo } from "../lib/Qr";
-import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
+import { Loading, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
 import { COMPETITIONS, adminLink, api, copy, kickoffText, leagueLink, meLink, mine, normaliseRef, shareOrCopy, type League, type Match } from "./api";
 
 const NAME = "Predictions";
@@ -71,7 +71,7 @@ function NewLeague() {
   const [auto, setAuto] = useState(true);
   const [exact, setExact] = useState(3);
   const [result, setResult] = useState(1);
-  const [long, setLong] = useState(true);
+  const [keep, setKeep] = useState<30 | 90 | 180 | 300>(90);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const submit = async (e: FormEvent) => {
@@ -83,7 +83,7 @@ function NewLeague() {
     if (ms.some((m) => !m.kickoff)) return setErr("Each fixture needs a kick-off date and time.");
     setBusy(true);
     try {
-      const r = await api.create({ name: name.trim(), about: about.trim(), exactPoints: exact, resultPoints: result, matches: ms, comp: auto ? comp : null, retentionDays: long ? 90 : 30 });
+      const r = await api.create({ name: name.trim(), about: about.trim(), exactPoints: exact, resultPoints: result, matches: ms, comp: auto ? comp : null, retentionDays: keep });
       mine.save({ ref: r.reference, name: name.trim(), admin: r.adminToken });
       go(`/admin/${r.adminToken}?new`);
     } catch (x) {
@@ -135,7 +135,16 @@ function NewLeague() {
           </label>
         </div>
         <small id="pts" className="muted">Points for each correct prediction. Right result means the right winner, or a draw.</small>
-        <KeepTick long={long} setLong={setLong} what="The league is" />
+        <label className="field">
+          <span>How long should it run?</span>
+          <select value={keep} onChange={(e) => setKeep(Number(e.target.value) as 30 | 90 | 180 | 300)}>
+            <option value={30}>30 days</option>
+            <option value={90}>3 months</option>
+            <option value={180}>6 months</option>
+            <option value={300}>10 months (a whole season)</option>
+          </select>
+          <small className="muted">The league and everything in it is deleted after this. You can end it sooner yourself, and it stays on view until it is deleted.</small>
+        </label>
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn primary big" disabled={busy}>{busy ? "Making it…" : "Start the league"}</button>
       </form>
@@ -147,7 +156,7 @@ function Table({ l }: { l: League }) {
   if (!l.players.length) return <p className="muted">Nobody has joined yet.</p>;
   return (
     <section className="stack tight">
-    <h2 className="h2">Table</h2>
+    <h2 className="h2">{l.endedAt ? "Final table" : "Table"}</h2>
     <table className="ptable" aria-label="Table">
       <thead><tr><th>#</th><th className="l">Name</th><th title="Exact scores">Exact</th><th>Pts</th></tr></thead>
       <tbody>
@@ -270,12 +279,14 @@ function Watch({ refCode }: { refCode: string }) {
     <Shell name={NAME} back="/">
       <div className="stack">
         <Head l={l} />
-        <form className="card add" onSubmit={join}>
-          <strong>Join to predict</strong>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" />
-          {e2 && <p className="error" role="alert">{e2}</p>}
-          <button className="btn primary" disabled={busy}>{busy ? "Joining…" : "Join the league"}</button>
-        </form>
+        {!l.endedAt && (
+          <form className="card add" onSubmit={join}>
+            <strong>Join to predict</strong>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Your name" aria-label="Your name" autoComplete="given-name" />
+            {e2 && <p className="error" role="alert">{e2}</p>}
+            <button className="btn primary" disabled={busy}>{busy ? "Joining…" : "Join the league"}</button>
+          </form>
+        )}
         <Table l={l} />
         <Fixtures l={l} />
       </div>
@@ -288,6 +299,7 @@ function Head({ l }: { l: League }) {
     <header className="pl-head">
       <h1>{l.name}</h1>
       {l.about && <p>{l.about}</p>}
+      {l.endedAt && <p className="card warn"><strong>This league has ended.</strong> Predictions are closed. Here is the final table.</p>}
       <p className="small">{l.compName ? `${l.compName}, fixtures and results filled automatically. ` : ""}{l.exactPoints} points for an exact score, {l.resultPoints} for the right result.</p>
     </header>
   );
@@ -394,7 +406,7 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
         )}
         <InviteCard l={l} flash={flash} />
         <Table l={l} />
-        {adding ? (
+        {l.endedAt ? null : adding ? (
           <div className="card add">
             <FixtureRows rows={rows} setRows={setRows} />
             <button className="btn primary" onClick={addFixtures}>Add fixtures</button>
@@ -423,6 +435,19 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
           </section>
         )}
         {note && <p className="toast" role="status">{note}</p>}
+        <section className="card">
+          {l.endedAt ? (
+            <>
+              <p className="small">You ended this league on {niceDate(l.endedAt)}. Nobody can predict or join, and the final table stays on view.</p>
+              <button className="btn" onClick={() => run(() => api.end(token, false), "League reopened")}>Reopen the league</button>
+            </>
+          ) : (
+            <>
+              <p className="small">Finished early, or the season is over? End the league to close predictions and lock in the final table.</p>
+              <button className="btn" onClick={() => confirm("End this league? Predictions close for everyone and the table becomes final. You can reopen it later.") && run(() => api.end(token, true), "League ended")}>End the league</button>
+            </>
+          )}
+        </section>
         <FundPromo line="Running it for a club?" />
         <p className="muted small">
           Deletes on {niceDate(l.expiresAt)}.{" "}

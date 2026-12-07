@@ -264,7 +264,7 @@ GUIDES = [
  [("Can people see each other's predictions?","Only after a match kicks off. Before that, each person only sees their own."),
   ("Can I change my prediction?","Yes, as many times as you like until kick-off."),
   ("How many people can play?","Up to 200 players and 400 fixtures in one league."),
-  ("How long does it last?","Leagues are kept for 30 days, or 3 months, and the organiser can extend once. For a full season, start a new league each quarter or keep it for 3 months.")],
+  ("How long does it last?","Leagues are kept for 30 days, 3 months, 6 months or 10 months, which covers a whole season, and the organiser can extend once. The organiser can also end the league at any time to close predictions and lock in the final table.")],
  ["sweepstake-generator","league-table-maker"]),
 
 ("knockout-bracket-generator","knockout","Knockout","Make a bracket",
