@@ -284,7 +284,27 @@ GUIDES = [
   ("Can I change a result?","Yes. Anything later that depended on it is cleared so you can enter it again."),
   ("Can I seed the draw?","Yes. Choose seeded and type the names in order, best first. Seeds 1 and 2 can only meet in the final."),
   ("Is it free?","Yes, with no sign-up.")],
- ["league-table-maker","killer-pool-rules"])
+ ["league-table-maker","killer-pool-rules"]),
+("darts-scorer","darts","Darts","Start a match",
+ "Darts scorer for 501 with checkouts and averages: free | Tab & Tally",
+ "Free darts scorer for 501, 301 and 701 on your phone. It works out busts, checkout routes, legs, three-dart averages and 180s, and others can follow the board live.",
+ "Darts scorer with checkout routes",
+ "Chalking 501 on a board is half the fun until someone gets the subtraction wrong on a 3-dart finish. A phone scorer does the maths, spots the busts and tells you what to aim for.",
+ [("How it works",
+   [("ol",["Add the players or teams in throwing order, and choose 501, 301 or 701.","Pick first to how many legs, and double out or straight out.","After each visit, tap the total. The quick buttons cover 26, 41, 45, 60, 81, 85, 100, 140 and 180.","On a finish, say how many darts you used. Who throws first moves round each leg."])]),
+  ("Busts",
+   ["A visit is a bust if it takes a player below zero, leaves 1 with double out, or reaches zero without a double. The score goes back to what it was before the visit and the throw passes on. The scorer works this out, so you just type what was hit."]),
+  ("Checkouts",
+   ["From 170 down, the board shows a route to aim for, such as T20 T20 Bull for 170 or T20 D20 for 100. Some scores, such as 169, 168, 166, 165, 163, 162 and 159, can't be finished in three darts on a double, so no route shows."]),
+  ("Stats",
+   [("ul",["Three-dart average: points per dart times three, with busts counted.","Number of 180s and the best checkout.","Legs won, shown as dots when playing first to more than one."])]),
+  ("Club nights",
+   ["For a whole night of matches, use a <a href=\"/knockout/\">knockout bracket</a> or a <a href=\"/league/\">league table</a> alongside the scorer."])],
+ [("Can I fix a mistake?","Yes. Undo removes the last visit, as many times as you need."),
+  ("Can other people watch?","Yes. Share the code and they see the scores update live. Only the scorer's link can enter scores."),
+  ("Does it do cricket or round the clock?","Not yet. It scores 301, 501 and 701."),
+  ("Is it free?","Yes, with no sign-up.")],
+ ["knockout-bracket-generator","card-game-score-keeper"])
 ]
 TITLES = {g[0]: g[6] for g in GUIDES}
 

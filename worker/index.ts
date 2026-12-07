@@ -15,8 +15,9 @@ import { handleLists, purgeLists, type ListsEnv } from "./lists";
 import { handlePred, purgePred, type PredEnv } from "./pred";
 import { handleKo, purgeKo, type KoEnv } from "./ko";
 import { runFeed } from "./feed";
+import { handleDarts, purgeDarts, type DartsEnv } from "./darts";
 
-interface Env extends SantaEnv, WhipEnv, ListsEnv, PredEnv, KoEnv, TallyEnv, KillerEnv, SweepEnv, QuizEnv, LeagueEnv {
+interface Env extends SantaEnv, WhipEnv, ListsEnv, PredEnv, KoEnv, DartsEnv, TallyEnv, KillerEnv, SweepEnv, QuizEnv, LeagueEnv {
   DB: D1Database;
 }
 
@@ -308,6 +309,7 @@ export default {
       if (path[1] === "lists") return await handleLists(req, env, path.slice(2));
       if (path[1] === "pred") return await handlePred(req, env, path.slice(2));
       if (path[1] === "ko") return await handleKo(req, env, path.slice(2));
+      if (path[1] === "darts") return await handleDarts(req, env, path.slice(2));
       return await handleApi(req, env, path);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -332,5 +334,6 @@ export default {
     ctx.waitUntil(purgeLists(env).then((n) => console.log(`Purged ${n} expired list(s)`)));
     ctx.waitUntil(purgePred(env).then((n) => console.log(`Purged ${n} expired prediction league(s)`)));
     ctx.waitUntil(purgeKo(env).then((n) => console.log(`Purged ${n} expired knockout(s)`)));
+    ctx.waitUntil(purgeDarts(env).then((n) => console.log(`Purged ${n} expired darts match(es)`)));
   },
 } satisfies ExportedHandler<Env>;

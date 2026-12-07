@@ -24,7 +24,7 @@ Tools share D1 databases by kind (the free plan allows 10 per account), with tab
 |---|---|---|
 | `quidsin` | QuidsIn | `migrations/` |
 | `lists` | Whip-round (`whip_*`), Sign-up sheet, Find a date, Gift list (`lists_*`) | `migrations-lists/` |
-| `scores` | Tally, Killer Pool, Quiz, League, Prediction league, Knockout (`tally_*`, `killer_*`, `quiz_*`, `league_*`, `pred_*`, `ko_*`) | `migrations-scores/` |
+| `scores` | Tally, Killer Pool, Quiz, League, Prediction league, Knockout (`tally_*`, `killer_*`, `quiz_*`, `league_*`, `pred_*`, `ko_*`, `darts_*`) | `migrations-scores/` |
 | `draws` | Secret Santa, Sweepstake (`santa_*`, `sweep_*`) | `migrations-draws/` |
 | `predict` | Football Predict (separate Worker) | `predict/migrations/` |
 

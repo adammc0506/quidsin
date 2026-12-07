@@ -132,6 +132,15 @@ TOOLS = [
    ("Can I change a result?","Yes. Anything later that depended on it is cleared so you can re-enter it."),
    ("Is there a plate or losers' bracket?","Not yet. It is a straight knockout.")],
   "SportsApplication"),
+ ("darts","Darts","Free darts scorer for 501, 301 and 701 with checkouts | Tab & Tally",
+  "Free online darts scorer for 501, 301 and 701. Type each visit and it works out busts, checkout routes, legs, averages and 180s. Others follow the scores live. No app or sign-up.",
+  "A darts scorer for the pub and the shed",
+  "Score X01 darts on your phone: 501, 301 or 701, double out or straight out, first to however many legs, for up to eight players or teams. Type each visit's total and it handles busts, suggests a checkout route, rotates who throws first each leg, and keeps three-dart averages, 180s and best checkouts. Share the code so everyone can follow the board.",
+  ["Add the players and choose 501, 301 or 701.","Type each visit. Busts and checkouts are worked out for you.","Share the code so everyone can follow the scores live."],
+  [("Does it suggest checkouts?","Yes. When a player is on a finish it shows a route to aim for, such as T20 T20 Bull for 170, ending on a double when double out is on."),
+   ("What counts as a bust?","Going below zero, leaving 1 with double out, or reaching zero without finishing on a double. The visit scores nothing and the throw passes on."),
+   ("How is the average worked out?","Points scored per dart, times three. Busts count as three darts scoring nothing. On a checkout you say how many darts you used.")],
+  "GameApplication"),
 ]
 
 PAGES = [  # static pages: slug, title, description (head tags only)
@@ -178,7 +187,8 @@ GUIDE = {"santa":("secret-santa-generator","Secret Santa generator guide"),"swee
  "quidsin":("split-bills-with-friends","How to split bills with friends"),"whipround":("whip-round-for-a-gift","How to run a whip-round"),
  "pickers":("random-team-generator","Random team generator guide"),"tally":("card-game-score-keeper","Score keeper guide"),
  "signup":("sign-up-sheet-maker","Sign-up sheet guide"),"finddate":("group-date-poll","Group date poll guide"),"giftlist":("gift-list-maker","Gift list guide"),
- "predictions":("prediction-league","Prediction league guide"),"knockout":("knockout-bracket-generator","Knockout bracket guide")}
+ "predictions":("prediction-league","Prediction league guide"),"knockout":("knockout-bracket-generator","Knockout bracket guide"),
+ "darts":("darts-scorer","Darts scorer guide")}
 
 def pre(t):
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
@@ -224,7 +234,7 @@ for slug, title in PAGES:
 hub = ROOT / "index.html"
 s = hub.read_text()
 htitle = "Tab & Tally: free tools for groups, no sign-up"
-hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, prediction leagues, knockout brackets, quiz scoring and league tables. One shareable code, no sign-up."
+hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, prediction leagues, knockout brackets, darts scoring, quiz scoring and league tables. One shareable code, no sign-up."
 items = [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/{t[0]}/", "name": t[1]} for i, t in enumerate(TOOLS)]
 site = {"@context": "https://schema.org", "@graph": [
     {"@type": "WebSite", "name": "Tab & Tally", "url": SITE + "/", "inLanguage": "en-GB", "description": hdesc},

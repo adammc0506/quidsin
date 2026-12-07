@@ -17,6 +17,7 @@
 - [Find a date](https://tabandtally.co.uk/finddate/): group date poll where everyone answers yes, maybe or no; the best date rises to the top and can be added to calendars.
 - [Predictions](https://tabandtally.co.uk/predictions/): score prediction league for any competition. The organiser adds fixtures and results; picks lock at kick-off and stay hidden until then. Points only, no betting.
 - [Knockout](https://tabandtally.co.uk/knockout/): single-elimination bracket for up to 128 players with byes for top seeds; winners move on automatically.
+- [Darts](https://tabandtally.co.uk/darts/): X01 darts scorer (501, 301, 701, double or straight out, first to N legs) with busts, checkout routes, three-dart averages and 180s; others follow live.
 - [Gift list](https://tabandtally.co.uk/giftlist/): shared wish list where people claim gifts so nobody doubles up; claims are hidden from the list owner.
 
 ## Guides
@@ -35,6 +36,7 @@
 - [Score keeper for card games and game night](https://tabandtally.co.uk/card-game-score-keeper/): Free online score keeper for card games, board games, darts and pub games. Add players, tap to add points, and everyone watches the live scores on their phone.
 - [Score prediction league for friends and the office](https://tabandtally.co.uk/prediction-league/): Run a free score prediction league with friends or colleagues. Add the fixtures, everyone predicts before kick-off, and the table keeps itself. Any competition, no sign-up.
 - [Knockout bracket generator with byes sorted for you](https://tabandtally.co.uk/knockout-bracket-generator/): Free knockout bracket generator. Add up to 128 players, get a fair draw with byes sorted, tap the winners and share a live bracket. For pool, darts, FIFA and table tennis.
+- [Darts scorer with checkout routes](https://tabandtally.co.uk/darts-scorer/): Free darts scorer for 501, 301 and 701 on your phone. It works out busts, checkout routes, legs, three-dart averages and 180s, and others can follow the board live.
 
 ## About
 

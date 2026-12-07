@@ -25,6 +25,7 @@ export default defineConfig({
         giftlist: resolve(import.meta.dirname, "giftlist/index.html"),
         predictions: resolve(import.meta.dirname, "predictions/index.html"),
         knockout: resolve(import.meta.dirname, "knockout/index.html"),
+        darts: resolve(import.meta.dirname, "darts/index.html"),
         privacy: resolve(import.meta.dirname, "privacy/index.html"),
         about: resolve(import.meta.dirname, "about/index.html"),
         // guides:start
@@ -42,6 +43,7 @@ export default defineConfig({
         "card-game-score-keeper": resolve(import.meta.dirname, "card-game-score-keeper/index.html"),
         "prediction-league": resolve(import.meta.dirname, "prediction-league/index.html"),
         "knockout-bracket-generator": resolve(import.meta.dirname, "knockout-bracket-generator/index.html"),
+        "darts-scorer": resolve(import.meta.dirname, "darts-scorer/index.html"),
         // guides:end
         contact: resolve(import.meta.dirname, "contact/index.html"),
       },

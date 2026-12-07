@@ -87,7 +87,7 @@ jobs:
           # Every tool must answer a made-up code with 404, not 500: proves its tables exist after a deploy.
           sleep 5
           bad=""
-          for path in groups/QI-ZZZZ-ZZZZ santa/draws/SS-ZZZZ-ZZZZ whip/pots/WR-ZZZZ-ZZZZ tally/boards/TL-ZZZZ-ZZZZ killer/games/KP-ZZZZ-ZZZZ sweep/sweeps/SW-ZZZZ-ZZZZ quiz/quizzes/QZ-ZZZZ-ZZZZ league/leagues/LG-ZZZZ-ZZZZ lists/lists/SU-ZZZZ-ZZZZ lists/lists/FD-ZZZZ-ZZZZ lists/lists/GL-ZZZZ-ZZZZ pred/leagues/PL-ZZZZ-ZZZZ ko/cups/KO-ZZZZ-ZZZZ; do
+          for path in groups/QI-ZZZZ-ZZZZ santa/draws/SS-ZZZZ-ZZZZ whip/pots/WR-ZZZZ-ZZZZ tally/boards/TL-ZZZZ-ZZZZ killer/games/KP-ZZZZ-ZZZZ sweep/sweeps/SW-ZZZZ-ZZZZ quiz/quizzes/QZ-ZZZZ-ZZZZ league/leagues/LG-ZZZZ-ZZZZ lists/lists/SU-ZZZZ-ZZZZ lists/lists/FD-ZZZZ-ZZZZ lists/lists/GL-ZZZZ-ZZZZ pred/leagues/PL-ZZZZ-ZZZZ ko/cups/KO-ZZZZ-ZZZZ darts/games/DT-ZZZZ-ZZZZ; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}/api/$path")
             echo "$path -> $code"
             if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then bad="$bad $path=$code"; fi

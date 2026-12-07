@@ -89,6 +89,7 @@ body.home .open.finddate { background: #3a3397; }
 body.home .open.giftlist { background: #93340f; }
 body.home .open.pred { background: #6d1a36; }
 body.home .open.ko { background: #1f2a37; }
+body.home .open.darts { background: #17402e; }
 
 /* Wide enough card: button bottom-left, illustration bottom-right, text above both. */
 @container (min-width: 340px) {

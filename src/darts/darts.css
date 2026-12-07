@@ -1,0 +1,39 @@
+/* Darts: the board itself. Bed green, wire silver, treble red. */
+@import "../lib/base.css";
+:root { --slate: #17402e; --slate-2: #0e2b1e; --page: #f0f3ef; --rule: #d4ddd5; --muted: #55635a; --chalk-gold: #f0c445; --chalk: #f7f4ea; --treble: #c0262d; }
+.meta { color: var(--muted); }
+.champ { padding: 14px 16px; border-radius: 14px; background: var(--treble); color: #fff; }
+.champ strong { font-family: var(--serif); font-weight: 400; font-size: 1.3rem; }
+.board { display: flex; flex-direction: column; gap: 10px; }
+.players { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.players > li { background: var(--paper); border: 2px solid var(--rule); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.players > li.throwing { border-color: var(--slate); background: var(--slate); color: var(--chalk); }
+.players > li.throwing .muted, .players > li.throwing .nums { color: color-mix(in srgb, var(--chalk) 75%, transparent); }
+.who { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.who strong { overflow-wrap: anywhere; }
+.legs { letter-spacing: 2px; color: var(--treble); font-size: 0.8rem; }
+.throwing .legs { color: var(--chalk-gold); }
+.rem { font-family: var(--serif); font-size: clamp(2.6rem, 12vw, 3.6rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.nums { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); }
+.route { font-weight: 700; letter-spacing: 0.02em; color: var(--treble); }
+.throwing .route { color: var(--chalk-gold); }
+.keypad { gap: 12px; align-items: stretch; }
+.entry { display: flex; justify-content: space-between; align-items: baseline; }
+.entry .big { font-family: var(--serif); font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.entry .big.bad { color: var(--err); }
+.quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.quick .chip { font: inherit; font-weight: 650; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--page); color: var(--ink); cursor: pointer; }
+.quick .chip:nth-last-child(-n + 2) { color: var(--treble); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keys button { font: inherit; font-size: 1.5rem; font-weight: 600; min-height: 60px; border-radius: 12px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.keys button:active { background: var(--rule); }
+.keys .go { background: var(--slate); border-color: var(--slate); color: var(--chalk); font-size: 1.05rem; }
+.keys .go:disabled, .quick .chip:disabled { opacity: 0.5; }
+.ask { font-size: 1.05rem; }
+.seg.three { grid-template-columns: 1fr 1fr 1fr; }
+.recent ul { display: flex; flex-direction: column; }
+.recent li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.recent .bust { color: var(--err); }
+.recent summary { cursor: pointer; font-weight: 650; }
+.live { text-align: center; }
+textarea { min-height: 110px; }
