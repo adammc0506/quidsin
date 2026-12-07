@@ -152,7 +152,7 @@ PAGES = [  # static pages: slug, title, description (head tags only)
 def esc(s): return html.escape(s, quote=True)
 def ld(o): return '<script type="application/ld+json">' + json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "</script>"
 
-def head_block(url, title, desc, extra=""):
+def head_block(url, title, desc, extra="", og=OG):
     return "\n".join([
         "    <!-- seo:start -->",
         f'    <link rel="canonical" href="{url}" />',
@@ -163,13 +163,13 @@ def head_block(url, title, desc, extra=""):
         f'    <meta property="og:url" content="{url}" />',
         f'    <meta property="og:title" content="{esc(title)}" />',
         f'    <meta property="og:description" content="{esc(desc)}" />',
-        f'    <meta property="og:image" content="{OG}" />',
+        f'    <meta property="og:image" content="{og}" />',
         '    <meta property="og:image:width" content="1200" />',
         '    <meta property="og:image:height" content="630" />',
         '    <meta name="twitter:card" content="summary_large_image" />',
         f'    <meta name="twitter:title" content="{esc(title)}" />',
         f'    <meta name="twitter:description" content="{esc(desc)}" />',
-        f'    <meta name="twitter:image" content="{OG}" />',
+        f'    <meta name="twitter:image" content="{og}" />',
         *(["    " + extra] if extra else []),
         "    <!-- seo:end -->",
     ])
@@ -218,7 +218,7 @@ for t in TOOLS:
     slug, name, title, desc = t[0], t[1], t[2], t[3]
     p = ROOT / slug / "index.html"
     s = p.read_text()
-    s = set_head(s, head_block(f"{SITE}/{slug}/", title, desc, jsonld_tool(t)), title, desc)
+    s = set_head(s, head_block(f"{SITE}/{slug}/", title, desc, jsonld_tool(t), og=f"{SITE}/og/{slug}.png"), title, desc)
     s = re.sub(r"<!-- seo-pre:start -->.*?<!-- seo-pre:end -->", "", s, flags=re.S)
     s = re.sub(r'<div id="root">\s*</div>', lambda m: '<div id="root">' + pre(t) + "</div>", s, count=1)
     p.write_text(s)

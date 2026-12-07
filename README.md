@@ -16,6 +16,10 @@ Split group bills with one shareable reference (e.g. `QI-7KQ4-M9X2`). No sign-up
 
 Every API call needs the group reference, and the Worker validates all input (people belong to the group, shares add up). Free plan: 100,000 API requests a day, D1 5 million rows read and 100,000 written a day, 5 GB storage. The app refreshes an open group every 20 seconds, only while it's on screen.
 
+### Share images
+
+Each tool has its own link-preview image in `public/og/<slug>.png`, drawn from its colour, icon and headline. After adding a tool, run `python3 scripts/og.py` then `python3 scripts/seo.py`.
+
 ### Databases
 
 Tools share D1 databases by kind (the free plan allows 10 per account), with tables prefixed by tool:

@@ -321,10 +321,11 @@ def render_body(blocks):
 def strip(s): return re.sub(r"<[^>]+>", "", s)
 
 for slug, tool, tname, btn, title, desc, h1, intro, secs, faqs, rel in GUIDES:
+    img = f"{SITE}/og/{tool}.png" if (pathlib.Path(__file__).resolve().parent.parent / "public" / "og" / f"{tool}.png").exists() else OG
     url = f"{SITE}/{slug}/"
     ld = [
         {"@context": "https://schema.org", "@type": "Article", "headline": h1, "description": desc, "inLanguage": "en-GB", "url": url,
-         "image": OG, "author": {"@type": "Organization", "name": "Tab & Tally"}, "publisher": {"@type": "Organization", "name": "Tab & Tally", "url": SITE + "/"},
+         "image": img, "author": {"@type": "Organization", "name": "Tab & Tally"}, "publisher": {"@type": "Organization", "name": "Tab & Tally", "url": SITE + "/"},
          "mainEntityOfPage": url, "dateModified": "2026-11-22", "datePublished": "2026-11-22"},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in faqs]},
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -354,13 +355,13 @@ for slug, tool, tname, btn, title, desc, h1, intro, secs, faqs, rel in GUIDES:
     <meta property="og:url" content="{url}" />
     <meta property="og:title" content="{e(title)}" />
     <meta property="og:description" content="{e(desc)}" />
-    <meta property="og:image" content="{OG}" />
+    <meta property="og:image" content="{img}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="{e(title)}" />
     <meta name="twitter:description" content="{e(desc)}" />
-    <meta name="twitter:image" content="{OG}" />
+    <meta name="twitter:image" content="{img}" />
     {ldtags}
   </head>
   <body>
