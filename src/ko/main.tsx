@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./ko.css";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, parseLines, useFlash, useLoad, useRoute } from "../lib/kit";
 import { adminLink, api, copy, cupLink, mine, normaliseRef, roundName, shareOrCopy, type Cup, type KoMatch } from "./api";
 
@@ -175,6 +175,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Head c={c} />
         <Bracket c={c} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
+        <Another label="Make your own knockout" visitor />
       </div>
     </Shell>
   );
@@ -222,6 +223,7 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
           <button className="btn primary" onClick={async () => { if ((await shareOrCopy(c.name, `Follow the draw for ${c.name}:`, url)) === "copied") flash("Link copied"); }}>Share the draw</button>
           <QrToggle url={url} />
         </div>
+        <Another label="Start another knockout" />
         <FundPromo line="Running a club competition?" />
         <p className="muted small">
           Deletes on {niceDate(c.expiresAt)}.{" "}

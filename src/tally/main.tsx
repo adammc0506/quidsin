@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./tally.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { adminLink, api, boardLink, copy, mine, normaliseRef, shareOrCopy, type Board } from "./api";
 
 // ---------- tiny hash router ----------
@@ -321,6 +321,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Scoreboard b={b} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
         <History b={b} />
+        <Another label="Make your own scoreboard" visitor />
       </div>
     </Shell>
   );
@@ -507,6 +508,7 @@ function Keeper({ token, fresh }: { token: string; fresh: boolean }) {
             </button>
           )}
         </p>
+        <Another label="Start another scoreboard" />
       </div>
     </Shell>
   );

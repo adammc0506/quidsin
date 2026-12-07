@@ -4,7 +4,7 @@ import "./killer.css";
 import { StrictMode, useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { formatPence, parsePounds } from "../lib/money";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { adminLink, api, copy, gameLink, mine, normaliseRef, shareOrCopy, type Game, type GameEvent, type Player } from "./api";
 
 // ---------- tiny hash router ----------
@@ -535,6 +535,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Table g={g} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
         <History g={g} />
+        <Another label="Make your own game" visitor />
       </div>
     </Shell>
   );
@@ -745,6 +746,7 @@ function Referee({ token, fresh }: { token: string; fresh: boolean }) {
             </button>
           )}
         </p>
+        <Another label="Start another game" />
       </div>
     </Shell>
   );

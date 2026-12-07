@@ -4,7 +4,7 @@ import "./whip.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { formatPence, parsePounds } from "../lib/money";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { adminLink, api, copy, mine, normaliseRef, potLink, shareOrCopy, type Pot } from "./api";
 
 // ---------- tiny hash router ----------
@@ -435,6 +435,7 @@ function Contribute({ refCode }: { refCode: string }) {
             </ul>
           </section>
         )}
+        <Another label="Make your own whip-round" visitor />
       </div>
     </Shell>
   );
@@ -570,6 +571,7 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
           </button>
         </section>
 
+        <Another label="Start another whip-round" />
         <FundPromo line="Collecting for a club or team? Run a fundraiser online." />
         <p className="muted small">
           Deletes on {new Date(pot.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.{" "}

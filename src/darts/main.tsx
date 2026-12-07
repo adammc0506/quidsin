@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./darts.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, parseLines, useFlash, useLoad, useRoute } from "../lib/kit";
 import { adminLink, api, copy, gameLink, isCheckout, mine, normaliseRef, shareOrCopy, type Game } from "./api";
 
@@ -201,6 +201,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Board g={g} />
         <Recent g={g} />
         <p className="muted small live">Updates by itself every few seconds.</p>
+        <Another label="Make your own match" visitor />
       </div>
     </Shell>
   );
@@ -258,6 +259,7 @@ function Scorer({ token, fresh }: { token: string; fresh: boolean }) {
           <button className="btn primary" onClick={async () => { if ((await shareOrCopy(g.name, `Follow the darts: ${g.name}`, url)) === "copied") flash("Link copied"); }}>Share the board</button>
           <QrToggle url={url} />
         </div>
+        <Another label="Start another match" />
         <FundPromo line="Running a club league?" />
         <p className="muted small">
           Deletes on {niceDate(g.expiresAt)}.{" "}

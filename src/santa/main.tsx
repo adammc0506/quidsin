@@ -4,7 +4,7 @@ import "./santa.css";
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { formatPence, parsePounds } from "../lib/money";
-import { QrToggle } from "../lib/Qr";
+import { QrToggle, Another } from "../lib/Qr";
 import {
   adminLink,
   api,
@@ -443,6 +443,7 @@ function Admin({ token, fresh }: { token: string; fresh: boolean }) {
             </button>
           )}
         </p>
+        <Another label="Start another Secret Santa" />
       </div>
     </Shell>
   );
@@ -749,6 +750,7 @@ function MePage({ token, fresh }: { token: string; fresh: boolean }) {
           </button>
         </section>
         {note && <p className="toast" role="status">{note}</p>}
+        <Another label="Make your own Secret Santa" visitor />
       </div>
     </Shell>
   );

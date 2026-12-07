@@ -42,3 +42,18 @@ export function FundPromo({ line }: { line?: string }) {
     </aside>
   );
 }
+
+/**
+ * "Start another" for organisers, "Make your own" for people who opened a shared link: the way most new
+ * organisers find a tool. Goes to the tool's own new-item screen.
+ */
+export function Another({ label, visitor }: { label: string; visitor?: boolean }) {
+  return (
+    <aside className={`another${visitor ? " visitor" : ""}`}>
+      {visitor && <p className="small">Need one for your own group? It's free, with no sign-up.</p>}
+      <a className="btn" href="#/new" onClick={() => window.scrollTo(0, 0)}>
+        {label}
+      </a>
+    </aside>
+  );
+}

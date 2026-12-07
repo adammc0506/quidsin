@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./league.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, NameList, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
 import { adminLink, api, copy, leagueLink, mine, normaliseRef, shareOrCopy, type League, type Match } from "./api";
 
@@ -181,6 +181,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Table l={l} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
         <Fixtures l={l} />
+        <Another label="Make your own league" visitor />
       </div>
     </Shell>
   );
@@ -381,6 +382,7 @@ function Organiser({ token, fresh }: { token: string; fresh: boolean }) {
           {!empty && <p className="muted small">New teams don't get fixtures automatically. Add their results above.</p>}
         </section>
 
+        <Another label="Start another league" />
         <FundPromo line="Running a league for a club or team?" />
         <p className="muted small">
           Deletes on {niceDate(l.expiresAt)}.{" "}

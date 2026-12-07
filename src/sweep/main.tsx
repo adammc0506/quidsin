@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./sweep.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, parseLines, useFlash, useLoad, useRoute } from "../lib/kit";
 import { adminLink, api, copy, mine, normaliseRef, shareOrCopy, sweepLink, type Item, type Status, type Sweep } from "./api";
 
@@ -169,6 +169,7 @@ function Watch({ refCode }: { refCode: string }) {
       <div className="stack">
         <Draw s={s} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
+        <Another label="Make your own sweepstake" visitor />
       </div>
     </Shell>
   );
@@ -224,6 +225,7 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
           </button>
           <QrToggle url={sweepLink(s.reference)} />
         </div>
+        <Another label="Start another sweepstake" />
         <FundPromo line="Running this to raise money for a club?" />
         <p className="muted small">
           Deletes on {niceDate(s.expiresAt)}.{" "}

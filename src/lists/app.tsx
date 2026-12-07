@@ -1,6 +1,6 @@
 // One app for Sign-up sheet, Find a date and Gift list. Each page passes its kind; the words and controls follow it.
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
 import {
   TOOLS, adminLink, api, copy, dayName, icsFor, isUrl, listLink, meLink, mineFor, refFor, shareOrCopy,
@@ -8,6 +8,8 @@ import {
 } from "./api";
 
 // ---------- words per tool ----------
+
+const NOUN: Record<Kind, string> = { signup: "sign-up sheet", dates: "date poll", gifts: "gift list" };
 
 const WORDS: Record<Kind, {
   title: string; lede: string; start: string; steps: [string, string][]; yours: string; fund: string;
@@ -439,6 +441,7 @@ function Watch({ kind, refCode }: { kind: Kind; refCode: string }) {
         <button className="btn primary big" disabled={busy}>{busy ? "Saving…" : WORDS[kind].join}</button>
         <p className="muted small live">Updates by itself while you have this page open.</p>
       </form>
+      <Another label={`Make your own ${NOUN[kind]}`} visitor />
     </Shell>
   );
 }
@@ -504,6 +507,7 @@ function Me({ kind, token, fresh }: { kind: Kind; token: string; fresh: boolean 
           Take me off the list
         </button>
         <InviteCard l={l} flash={flash} />
+        <Another label={`Make your own ${NOUN[kind]}`} visitor />
       </div>
     </Shell>
   );
@@ -610,6 +614,7 @@ function Runner({ kind, token, fresh }: { kind: Kind; token: string; fresh: bool
 
         {note && <p className="toast" role="status">{note}</p>}
         <InviteCard l={l} flash={flash} />
+        <Another label={`Start another ${NOUN[kind]}`} />
         <FundPromo line={WORDS[kind].fund} />
         <p className="muted small">
           Deletes on {niceDate(l.expiresAt)}.{" "}

@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./pred.css";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
 import { COMPETITIONS, adminLink, api, copy, kickoffText, leagueLink, meLink, mine, normaliseRef, shareOrCopy, type League, type Match } from "./api";
 
@@ -278,6 +278,7 @@ function Watch({ refCode }: { refCode: string }) {
         </form>
         <Table l={l} />
         <Fixtures l={l} />
+        <Another label="Make your own prediction league" visitor />
       </div>
     </Shell>
   );
@@ -344,6 +345,7 @@ function Me({ token, fresh }: { token: string; fresh: boolean }) {
           if (!confirm("Leave this league? Your predictions go too.")) return;
           try { await api.leave(token); mine.save({ ref: l.reference, name: l.name, token: undefined }); go(`/l/${l.reference}`); } catch (x) { flash((x as Error).message); }
         }}>Leave the league</button>
+        <Another label="Make your own prediction league" visitor />
       </div>
     </Shell>
   );
@@ -423,6 +425,7 @@ function Runner({ token, fresh }: { token: string; fresh: boolean }) {
           </section>
         )}
         {note && <p className="toast" role="status">{note}</p>}
+        <Another label="Start another prediction league" />
         <FundPromo line="Running it for a club?" />
         <p className="muted small">
           Deletes on {niceDate(l.expiresAt)}.{" "}

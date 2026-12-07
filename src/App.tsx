@@ -646,6 +646,10 @@ function GroupHome({ group, me, tab, reload }: { group: Group; me: string; tab: 
         </section>
       )}
 
+      <p className="another-q small">
+        Another trip or house to sort? <Link to="/new">Start another group</Link>
+      </p>
+
       <button className="fab" hidden={tab === "expenses" && group.expenses.length === 0} onClick={() => go(`/g/${group.reference}/add`)}>
         Add expense
       </button>

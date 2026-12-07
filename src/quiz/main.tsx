@@ -3,7 +3,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./quiz.css";
 import { StrictMode, useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { QrToggle, FundPromo } from "../lib/Qr";
+import { QrToggle, FundPromo, Another } from "../lib/Qr";
 import { KeepTick, Loading, NameList, Problem, Shell, ToolHome, go, niceDate, useFlash, useLoad, useRoute } from "../lib/kit";
 import { adminLink, api, copy, mine, normaliseRef, quizLink, shareOrCopy, type Quiz } from "./api";
 
@@ -172,6 +172,7 @@ function Watch({ refCode }: { refCode: string }) {
         <Leaderboard q={q} />
         <p className="muted small live">Updates by itself while you have this page open.</p>
         <Grid q={q} />
+        <Another label="Make your own quiz" visitor />
       </div>
     </Shell>
   );
@@ -356,6 +357,7 @@ function Master({ token, fresh }: { token: string; fresh: boolean }) {
           </form>
         </section>
 
+        <Another label="Start another quiz" />
         <FundPromo line="Running a quiz to raise money?" />
         <p className="muted small">
           Deletes on {niceDate(q.expiresAt)}.{" "}

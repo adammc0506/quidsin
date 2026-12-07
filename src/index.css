@@ -236,3 +236,4 @@ input.mini { width: 104px; min-height: 42px; padding: 8px 10px; text-align: righ
 .family { padding-top: 4px; }
 .family a { color: var(--note); font-weight: 620; }
 select, input[type="date"] { height: 48px; }
+.another-q { text-align: center; color: var(--muted, #666); padding: 8px 0 96px; }
