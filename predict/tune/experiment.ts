@@ -65,7 +65,10 @@ for (const v of VARIANTS) {
     const o = t.value.byMarket["Over 2.5"];
     if (o?.clvN) overLeagues.push(`${code} ${o.bets}:${pct(o.clv / o.clvN)}`);
   }
-  console.log(`::notice title=${v.name} Over 2.5 by league::${overLeagues.join(", ")}`);
+  // The honesty check: the same settings on the older seasons (chosen without looking at them).
+  const f = score(r.fit.filter((x) => x.game.closeH != null || x.game.closeOver != null), rule);
+  const fByM = Object.entries(f.value.byMarket).map(([k, m]) => `${k} ${m.bets}:${m.clvN ? pct(m.clv / m.clvN) : "-"}`).join(", ");
+  console.log(`::notice title=${v.name} OLDER SEASONS::${f.value.bets} bets, return ${(f.value.profit / Math.max(f.value.bets, 1) * 100).toFixed(1)}%, CLV ${f.value.clvN ? pct(f.value.clv / f.value.clvN) : "-"}, beat close ${f.value.clvN ? pct(f.value.beatClose / f.value.clvN) : "-"}; ${fByM}`);
   const line = `| ${v.name} | hl ${best!.prm.halfLifeDays}, prior ${best!.prm.priorGames} | ${s.logLoss.toFixed(4)} | ${s.vsMarket.ours.toFixed(4)} v ${s.vsMarket.market.toFixed(4)} | ${ou.model.toFixed(4)} v ${ou.market.toFixed(4)} | ${s.value.bets} | ${s.value.profit.toFixed(1)} | ${s.value.clvN ? pct(s.value.clv / s.value.clvN) : "-"} | ${s.value.clvN ? pct(s.value.beatClose / s.value.clvN) : "-"} | ${byM} | ${posLeagues}/${byLeague.size} |`;
   out.push(line);
   console.log(`::notice title=${v.name}::LL ${s.logLoss.toFixed(4)} (market ${s.vsMarket.market.toFixed(4)}), O/U LL ${ou.model.toFixed(4)} v ${ou.market.toFixed(4)}, value ${s.value.bets} bets, profit ${s.value.profit.toFixed(1)}, CLV ${s.value.clvN ? pct(s.value.clv / s.value.clvN) : "-"}, beat close ${s.value.clvN ? pct(s.value.beatClose / s.value.clvN) : "-"}, ${byM}, leagues CLV>0 ${posLeagues}/${byLeague.size}, hl ${best!.prm.halfLifeDays} prior ${best!.prm.priorGames} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);

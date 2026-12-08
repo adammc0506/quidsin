@@ -15,7 +15,8 @@ export type BtGame = {
  * sot: weight given to shots on target (0 = goals only). Ratios are mixed geometrically.
  */
 export type BtParams = Options & { rho: number; blend: number; venue?: number; sot?: number };
-export type ValueRule = { minEdge: number; maxEdge: number; minProb: number };
+/** skip: markets never picked as value (e.g. ["Home"]). */
+export type ValueRule = { minEdge: number; maxEdge: number; minProb: number; skip?: string[] };
 
 export type BtRow = {
   game: BtGame; lh: number; la: number;
@@ -163,7 +164,7 @@ export function score(rows: BtRow[], rule: ValueRule) {
     for (const [label, p, odds, won, close] of bets) {
       if (!odds) continue;
       const ev = p * odds - 1;
-      if (ev < rule.minEdge || ev > rule.maxEdge || p < rule.minProb) continue;
+      if (ev < rule.minEdge || ev > rule.maxEdge || p < rule.minProb || rule.skip?.includes(label)) continue;
       const profit = won ? odds - 1 : -1;
       value.bets++; value.won += won ? 1 : 0; value.profit += profit;
       const m = (value.byMarket[label] ??= { bets: 0, profit: 0, clvN: 0, clv: 0 });
@@ -222,7 +223,7 @@ export function accaBacktest(rows: BtRow[], o: AccaOpts) {
   for (const [week, list] of [...weeks].sort()) {
     let cands = list.flatMap((r) => legsOf(r, o.minOdds));
     cands = o.mode === "value"
-      ? cands.filter((l) => l.ev >= o.rule.minEdge && l.ev <= o.rule.maxEdge && l.p >= o.rule.minProb).sort((a, b) => b.ev - a.ev)
+      ? cands.filter((l) => l.ev >= o.rule.minEdge && l.ev <= o.rule.maxEdge && l.p >= o.rule.minProb && !o.rule.skip?.includes(l.label)).sort((a, b) => b.ev - a.ev)
       : cands.sort((a, b) => b.p - a.p || b.ev - a.ev);
     const chosen: BtLeg[] = [];
     const used = new Set<BtRow>();
