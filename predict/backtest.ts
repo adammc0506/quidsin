@@ -5,10 +5,16 @@ import { fairProbs, scoreGrid, type Options } from "./engine.ts";
 
 export type BtGame = {
   date: string; season: string; home: string; away: string; hg: number | null; ag: number | null;
+  hst?: number | null; ast?: number | null; // shots on target, when the file has them
   oddH: number | null; oddD: number | null; oddA: number | null; oddOver: number | null; oddUnder: number | null;
   closeH?: number | null; closeD?: number | null; closeA?: number | null; closeOver?: number | null; closeUnder?: number | null;
 };
-export type BtParams = Options & { rho: number; blend: number };
+/**
+ * venue: 1 = rate a home side on home games only and an away side on away games only (the original model);
+ * 0 = rate every team on all its games, with home advantage from the league's home and away averages; between = a mix.
+ * sot: weight given to shots on target (0 = goals only). Ratios are mixed geometrically.
+ */
+export type BtParams = Options & { rho: number; blend: number; venue?: number; sot?: number };
 export type ValueRule = { minEdge: number; maxEdge: number; minProb: number };
 
 export type BtRow = {
@@ -28,6 +34,19 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
   const decay = (from: number, to: number) => (Number.isFinite(prm.halfLifeDays) ? Math.pow(0.5, (to - from) / DAY / prm.halfLifeDays) : 1);
   const league = { w: 0, hg: 0, ag: 0, t: 0 };
   const home = new Map<string, Sums>(), away = new Map<string, Sums>();
+  // All-venue strengths: goals (and shots on target) scored and conceded, divided by the league average for that venue.
+  type Norm = { w: number; f: number; a: number; t: number; sw: number; sf: number; sa: number };
+  const allV = new Map<string, Norm>();
+  const lsot = { w: 0, h: 0, a: 0, t: 0 };
+  const norm = (team: string, now: number) => {
+    let s = allV.get(team);
+    if (!s) { s = { w: 0, f: 0, a: 0, t: now, sw: 0, sf: 0, sa: 0 }; allV.set(team, s); }
+    const f = decay(s.t, now);
+    s.w *= f; s.f *= f; s.a *= f; s.sw *= f; s.sf *= f; s.sa *= f; s.t = now;
+    return s;
+  };
+  const vW = prm.venue ?? 1, sW = prm.sot ?? 0;
+  const mix = (a: number, b: number, wa: number) => (wa >= 1 ? a : wa <= 0 ? b : Math.pow(a, wa) * Math.pow(b, 1 - wa));
   const at = (m: Map<string, Sums>, team: string, now: number) => {
     let s = m.get(team);
     if (!s) { s = { w: 0, gf: 0, ga: 0, t: now, n: 0 }; m.set(team, s); }
@@ -42,6 +61,8 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
     const now = Date.parse(day);
     const f = decay(league.t, now);
     league.w *= f; league.hg *= f; league.ag *= f; league.t = now;
+    const fs = decay(lsot.t, now);
+    lsot.w *= fs; lsot.h *= fs; lsot.a *= fs; lsot.t = now;
     let j = i;
     while (j < played.length && played[j].date === day) j++;
     // 1. predict today's matches from earlier games only
@@ -51,10 +72,23 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
       if (!league.w || hh.n < prm.minGames || aa.n < prm.minGames) continue;
       const lh = league.hg / league.w, la = league.ag / league.w;
       if (lh <= 0 || la <= 0) continue;
-      const homeAttack = (hh.gf + k * lh) / (hh.w + k) / lh;
-      const homeDefence = (hh.ga + k * la) / (hh.w + k) / la;
-      const awayAttack = (aa.gf + k * la) / (aa.w + k) / la;
-      const awayDefence = (aa.ga + k * lh) / (aa.w + k) / lh;
+      let homeAttack = (hh.gf + k * lh) / (hh.w + k) / lh;
+      let homeDefence = (hh.ga + k * la) / (hh.w + k) / la;
+      let awayAttack = (aa.gf + k * la) / (aa.w + k) / la;
+      let awayDefence = (aa.ga + k * lh) / (aa.w + k) / lh;
+      if (vW < 1 || sW > 0) {
+        const nh = norm(g.home, now), na = norm(g.away, now);
+        const all = (s: Norm) => [(s.f + k) / (s.w + k), (s.a + k) / (s.w + k)];
+        const [hA, hD] = all(nh), [aA, aD] = all(na);
+        homeAttack = mix(homeAttack, hA, vW); homeDefence = mix(homeDefence, hD, vW);
+        awayAttack = mix(awayAttack, aA, vW); awayDefence = mix(awayDefence, aD, vW);
+        if (sW > 0 && lsot.w > 0) {
+          const st = (s: Norm) => [(s.sf + k) / (s.sw + k), (s.sa + k) / (s.sw + k)];
+          const [hSA, hSD] = st(nh), [aSA, aSD] = st(na);
+          homeAttack = mix(homeAttack, hSA, 1 - sW); homeDefence = mix(homeDefence, hSD, 1 - sW);
+          awayAttack = mix(awayAttack, aSA, 1 - sW); awayDefence = mix(awayDefence, aSD, 1 - sW);
+        }
+      }
       const eh = homeAttack * awayDefence * lh, ea = awayAttack * homeDefence * la;
       const grid = scoreGrid(eh, ea, prm.rho);
       let H = 0, D = 0, A = 0, O = 0;
@@ -82,6 +116,20 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
       const hh = at(home, g.home, now), aa = at(away, g.away, now);
       hh.w += 1; hh.gf += g.hg!; hh.ga += g.ag!; hh.n++;
       aa.w += 1; aa.gf += g.ag!; aa.ga += g.hg!; aa.n++;
+      if (vW < 1 || sW > 0) {
+        // normalise by the league averages as they stood before this matchday
+        const lh = (league.hg - g.hg!) / Math.max(league.w - 1, 1e-9), la = (league.ag - g.ag!) / Math.max(league.w - 1, 1e-9);
+        if (lh > 0 && la > 0) {
+          const nh = norm(g.home, now), na = norm(g.away, now);
+          nh.w += 1; nh.f += g.hg! / lh; nh.a += g.ag! / la;
+          na.w += 1; na.f += g.ag! / la; na.a += g.hg! / lh;
+          if (g.hst != null && g.ast != null && lsot.w > 0) {
+            const sh = lsot.h / lsot.w, sa = lsot.a / lsot.w;
+            if (sh > 0 && sa > 0) { nh.sw += 1; nh.sf += g.hst / sh; nh.sa += g.ast / sa; na.sw += 1; na.sf += g.ast / sa; na.sa += g.hst / sh; }
+          }
+        }
+        if (g.hst != null && g.ast != null) { lsot.w += 1; lsot.h += g.hst; lsot.a += g.ast; }
+      }
     }
     i = j;
   }

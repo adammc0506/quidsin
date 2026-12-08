@@ -1,0 +1,29 @@
+name: Football Predict experiment
+
+# Manual only. Compares model variants on the held-back seasons. Read-only: nothing is written to the database.
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: "Variants as JSON (blank = the standard set)"
+        required: false
+        default: ""
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run
+        env:
+          VARIANTS: ${{ inputs.variants }}
+        run: node --experimental-strip-types predict/tune/experiment.ts "$VARIANTS"
