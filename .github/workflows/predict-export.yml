@@ -1,0 +1,30 @@
+name: Export match data (Football Predict experiments)
+
+# Manual only. Dumps played matches to a short-lived private artifact so model experiments can run offline.
+# The data is football-data.co.uk's, for private use; the artifact expires after a day.
+on:
+  workflow_dispatch:
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export
+        run: |
+          npx wrangler d1 execute predict --remote --json -c predict/wrangler.toml --command "SELECT m.league, m.date, m.season, h.name AS home, a.name AS away, m.fthg AS hg, m.ftag AS ag, m.hst, m.ast, m.hs, m.as_ AS aS, m.odd_h AS oddH, m.odd_d AS oddD, m.odd_a AS oddA, m.odd_over25 AS oddOver, m.odd_under25 AS oddUnder, m.close_h AS closeH, m.close_d AS closeD, m.close_a AS closeA, m.close_over25 AS closeOver, m.close_under25 AS closeUnder FROM matches m JOIN teams h ON h.id = m.home_id JOIN teams a ON a.id = m.away_id WHERE m.fthg IS NOT NULL" > matches.json
+          ls -la matches.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matches
+          path: matches.json
+          retention-days: 1

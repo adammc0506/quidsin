@@ -4,6 +4,7 @@ export type Row = {
   league: string; date: string; time: string | null; home: string; away: string;
   fthg: number | null; ftag: number | null; hthg: number | null; htag: number | null;
   hc: number | null; ac: number | null; hy: number | null; ay: number | null; hr: number | null; ar: number | null; hf: number | null; af: number | null;
+  hs?: number | null; as?: number | null; hst?: number | null; ast?: number | null;
   oddH: number | null; oddD: number | null; oddA: number | null; oddOver25: number | null; oddUnder25: number | null;
   /** Closing prices (results files only, 2019/20 on). */
   closeH?: number | null; closeD?: number | null; closeA?: number | null; closeOver25?: number | null; closeUnder25?: number | null;
@@ -94,6 +95,7 @@ export function parseMatches(text: string, onlyLeagues?: Set<string>): { rows: R
       fthg: int(get(r, "FTHG", "HG")), ftag: int(get(r, "FTAG", "AG")), hthg: int(get(r, "HTHG")), htag: int(get(r, "HTAG")),
       hc: int(get(r, "HC")), ac: int(get(r, "AC")), hy: int(get(r, "HY")), ay: int(get(r, "AY")), hr: int(get(r, "HR")), ar: int(get(r, "AR")),
       hf: int(get(r, "HF")), af: int(get(r, "AF")),
+      hs: int(get(r, "HS")), as: int(get(r, "AS")), hst: int(get(r, "HST")), ast: int(get(r, "AST")),
       oddH: pickOdd("AvgH", "BbAvH", "B365H"), oddD: pickOdd("AvgD", "BbAvD", "B365D"), oddA: pickOdd("AvgA", "BbAvA", "B365A"),
       oddOver25: pickOdd("Avg>2.5", "BbAv>2.5", "B365>2.5"), oddUnder25: pickOdd("Avg<2.5", "BbAv<2.5", "B365<2.5"),
       closeH: pickOdd("AvgCH", "B365CH"), closeD: pickOdd("AvgCD", "B365CD"), closeA: pickOdd("AvgCA", "B365CA"),
@@ -108,9 +110,9 @@ export function parseMatches(text: string, onlyLeagues?: Set<string>): { rows: R
 const q = (v: string | number | null) => (v === null ? "NULL" : typeof v === "number" ? String(v) : `'${v.replace(/'/g, "''")}'`);
 const teamId = (country: string, name: string) => `(SELECT team_id FROM team_aliases WHERE country = ${q(country)} AND alias = ${q(name)})`;
 const COLS = ["fthg", "ftag", "hthg", "htag", "hc", "ac", "hy", "ay", "hr", "ar", "hf", "af", "odd_h", "odd_d", "odd_a", "odd_over25", "odd_under25",
-  "close_h", "close_d", "close_a", "close_over25", "close_under25"] as const;
+  "close_h", "close_d", "close_a", "close_over25", "close_under25", "hs", "as_", "hst", "ast"] as const;
 const vals = (r: Row) => [r.fthg, r.ftag, r.hthg, r.htag, r.hc, r.ac, r.hy, r.ay, r.hr, r.ar, r.hf, r.af, r.oddH, r.oddD, r.oddA, r.oddOver25, r.oddUnder25,
-  r.closeH ?? null, r.closeD ?? null, r.closeA ?? null, r.closeOver25 ?? null, r.closeUnder25 ?? null];
+  r.closeH ?? null, r.closeD ?? null, r.closeA ?? null, r.closeOver25 ?? null, r.closeUnder25 ?? null, r.hs ?? null, r.as ?? null, r.hst ?? null, r.ast ?? null];
 
 /**
  * SQL for played results. New team names become teams (results files are the source of truth for names).
