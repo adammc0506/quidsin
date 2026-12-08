@@ -1,12 +1,14 @@
 // Picks model settings by replaying every league, scoring on older seasons and reporting on the newest two.
 import { accaBacktest, replay, score, type BtGame, type BtParams, type BtRow, type ValueRule } from "../backtest.ts";
 
-export const RULE: ValueRule = { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2 };
-export const DEFAULT: BtParams = { halfLifeDays: 180, priorGames: 4, minGames: 3, rho: 0, blend: 0 };
-const HALF_LIVES = [60, 90, 120, 180, 270, 365, Infinity];
-const PRIORS = [0, 2, 4, 6, 10];
+// Home-win value picks lost to the closing price in every test (Dec 2026 review), so they are left out.
+export const RULE: ValueRule = { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2, skip: ["Home"] };
+// Model v2 (Dec 2026 review): all games with home advantage, 70% shots on target. Retunes keep these and tune the rest.
+export const DEFAULT: BtParams = { halfLifeDays: 180, priorGames: 2, minGames: 3, rho: -0.05, blend: 0, venue: 0, sot: 0.7 };
+const HALF_LIVES = [90, 120, 180, 270, 365, Infinity];
+const PRIORS = [1, 2, 4, 6];
 const RHOS = [0, -0.05, -0.1];
-const BLENDS = [0, 0.2, 0.4, 0.6, 0.8];
+const BLENDS = [0, 0.4, 0.5, 0.6, 0.7];
 
 const mean = (rows: BtRow[], f: (r: BtRow) => number) => rows.reduce((s, r) => s + f(r), 0) / rows.length;
 const logLoss = (rows: BtRow[]) => mean(rows, (r) => -Math.log(Math.max(r.p[r.outcome], 1e-12)));

@@ -29,12 +29,21 @@ export type BtRow = {
 type Sums = { w: number; gf: number; ga: number; t: number; n: number };
 const DAY = 86400000;
 
-/** Predictions for every played match that has enough earlier games, in date order. */
-export function replay(games: BtGame[], prm: BtParams): BtRow[] {
-  const played = games.filter((g) => g.hg !== null && g.ag !== null).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+/**
+ * Running, time-decayed team strengths. The back-test and the live app both use this, so they can't drift apart.
+ * Feed played matches one matchday at a time with addDay(), and ask for expected goals with expected().
+ */
+export function strengthState(prm: BtParams) {
   const decay = (from: number, to: number) => (Number.isFinite(prm.halfLifeDays) ? Math.pow(0.5, (to - from) / DAY / prm.halfLifeDays) : 1);
   const league = { w: 0, hg: 0, ag: 0, t: 0 };
   const home = new Map<string, Sums>(), away = new Map<string, Sums>();
+  const at = (m: Map<string, Sums>, team: string, now: number) => {
+    let s = m.get(team);
+    if (!s) { s = { w: 0, gf: 0, ga: 0, t: now, n: 0 }; m.set(team, s); }
+    const f = decay(s.t, now);
+    s.w *= f; s.gf *= f; s.ga *= f; s.t = now;
+    return s;
+  };
   // All-venue strengths: goals (and shots on target) scored and conceded, divided by the league average for that venue.
   type Norm = { w: number; f: number; a: number; t: number; sw: number; sf: number; sa: number };
   const allV = new Map<string, Norm>();
@@ -48,77 +57,51 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
   };
   const vW = prm.venue ?? 1, sW = prm.sot ?? 0;
   const mix = (a: number, b: number, wa: number) => (wa >= 1 ? a : wa <= 0 ? b : Math.pow(a, wa) * Math.pow(b, 1 - wa));
-  const at = (m: Map<string, Sums>, team: string, now: number) => {
-    let s = m.get(team);
-    if (!s) { s = { w: 0, gf: 0, ga: 0, t: now, n: 0 }; m.set(team, s); }
-    const f = decay(s.t, now);
-    s.w *= f; s.gf *= f; s.ga *= f; s.t = now;
-    return s;
-  };
-  const out: BtRow[] = [];
   const k = prm.priorGames;
-  for (let i = 0; i < played.length; ) {
-    const day = played[i].date;
-    const now = Date.parse(day);
+  const advance = (now: number) => {
     const f = decay(league.t, now);
     league.w *= f; league.hg *= f; league.ag *= f; league.t = now;
     const fs = decay(lsot.t, now);
     lsot.w *= fs; lsot.h *= fs; lsot.a *= fs; lsot.t = now;
-    let j = i;
-    while (j < played.length && played[j].date === day) j++;
-    // 1. predict today's matches from earlier games only
-    for (let x = i; x < j; x++) {
-      const g = played[x];
-      const hh = at(home, g.home, now), aa = at(away, g.away, now);
-      if (!league.w || hh.n < prm.minGames || aa.n < prm.minGames) continue;
-      const lh = league.hg / league.w, la = league.ag / league.w;
-      if (lh <= 0 || la <= 0) continue;
-      let homeAttack = (hh.gf + k * lh) / (hh.w + k) / lh;
-      let homeDefence = (hh.ga + k * la) / (hh.w + k) / la;
-      let awayAttack = (aa.gf + k * la) / (aa.w + k) / la;
-      let awayDefence = (aa.ga + k * lh) / (aa.w + k) / lh;
-      if (vW < 1 || sW > 0) {
-        const nh = norm(g.home, now), na = norm(g.away, now);
-        const all = (s: Norm) => [(s.f + k) / (s.w + k), (s.a + k) / (s.w + k)];
-        const [hA, hD] = all(nh), [aA, aD] = all(na);
-        homeAttack = mix(homeAttack, hA, vW); homeDefence = mix(homeDefence, hD, vW);
-        awayAttack = mix(awayAttack, aA, vW); awayDefence = mix(awayDefence, aD, vW);
-        if (sW > 0 && lsot.w > 0) {
-          const st = (s: Norm) => [(s.sf + k) / (s.sw + k), (s.sa + k) / (s.sw + k)];
-          const [hSA, hSD] = st(nh), [aSA, aSD] = st(na);
-          homeAttack = mix(homeAttack, hSA, 1 - sW); homeDefence = mix(homeDefence, hSD, 1 - sW);
-          awayAttack = mix(awayAttack, aSA, 1 - sW); awayDefence = mix(awayDefence, aSD, 1 - sW);
-        }
+  };
+
+  /** Expected goals for a match on `now` (ms), from what has been added so far; null if either side has too few games. */
+  function expected(homeTeam: string, awayTeam: string, now: number): { eh: number; ea: number } | null {
+    advance(now);
+    const hh = at(home, homeTeam, now), aa = at(away, awayTeam, now);
+    if (!league.w || hh.n < prm.minGames || aa.n < prm.minGames) return null;
+    const lh = league.hg / league.w, la = league.ag / league.w;
+    if (lh <= 0 || la <= 0) return null;
+    let homeAttack = (hh.gf + k * lh) / (hh.w + k) / lh;
+    let homeDefence = (hh.ga + k * la) / (hh.w + k) / la;
+    let awayAttack = (aa.gf + k * la) / (aa.w + k) / la;
+    let awayDefence = (aa.ga + k * lh) / (aa.w + k) / lh;
+    if (vW < 1 || sW > 0) {
+      const nh = norm(homeTeam, now), na = norm(awayTeam, now);
+      const all = (s: Norm) => [(s.f + k) / (s.w + k), (s.a + k) / (s.w + k)];
+      const [hA, hD] = all(nh), [aA, aD] = all(na);
+      homeAttack = mix(homeAttack, hA, vW); homeDefence = mix(homeDefence, hD, vW);
+      awayAttack = mix(awayAttack, aA, vW); awayDefence = mix(awayDefence, aD, vW);
+      if (sW > 0 && lsot.w > 0) {
+        const st = (s: Norm) => [(s.sf + k) / (s.sw + k), (s.sa + k) / (s.sw + k)];
+        const [hSA, hSD] = st(nh), [aSA, aSD] = st(na);
+        homeAttack = mix(homeAttack, hSA, 1 - sW); homeDefence = mix(homeDefence, hSD, 1 - sW);
+        awayAttack = mix(awayAttack, aSA, 1 - sW); awayDefence = mix(awayDefence, aSD, 1 - sW);
       }
-      const eh = homeAttack * awayDefence * lh, ea = awayAttack * homeDefence * la;
-      const grid = scoreGrid(eh, ea, prm.rho);
-      let H = 0, D = 0, A = 0, O = 0;
-      for (let a = 0; a < grid.length; a++) for (let b = 0; b < grid.length; b++) {
-        const v = grid[a][b];
-        if (a > b) H += v; else if (a === b) D += v; else A += v;
-        if (a + b > 2) O += v;
-      }
-      const market = g.oddH && g.oddD && g.oddA ? (fairProbs([g.oddH, g.oddD, g.oddA]) as [number, number, number]) : null;
-      const marketOver = g.oddOver && g.oddUnder ? fairProbs([g.oddOver, g.oddUnder])[0] : null;
-      const w = prm.blend;
-      const model: [number, number, number] = [H, D, A];
-      out.push({
-        game: g, lh: eh, la: ea, model, over: O, market, marketOver,
-        p: market && w ? (model.map((v, n) => (1 - w) * v + w * market[n]) as [number, number, number]) : model,
-        pOver: marketOver !== null && w ? (1 - w) * O + w * marketOver : O,
-        outcome: g.hg! > g.ag! ? 0 : g.hg === g.ag ? 1 : 2,
-        over25: g.hg! + g.ag! > 2,
-      });
     }
-    // 2. then add them to the history
-    for (let x = i; x < j; x++) {
-      const g = played[x];
+    return { eh: homeAttack * awayDefence * lh, ea: awayAttack * homeDefence * la };
+  }
+
+  /** Adds one matchday's played games (all on the same date). */
+  function addDay(games: BtGame[], now: number) {
+    advance(now);
+    for (const g of games) {
       league.w += 1; league.hg += g.hg!; league.ag += g.ag!;
       const hh = at(home, g.home, now), aa = at(away, g.away, now);
       hh.w += 1; hh.gf += g.hg!; hh.ga += g.ag!; hh.n++;
       aa.w += 1; aa.gf += g.ag!; aa.ga += g.hg!; aa.n++;
       if (vW < 1 || sW > 0) {
-        // normalise by the league averages as they stood before this matchday
+        // normalise by the league averages as they stood before this match
         const lh = (league.hg - g.hg!) / Math.max(league.w - 1, 1e-9), la = (league.ag - g.ag!) / Math.max(league.w - 1, 1e-9);
         if (lh > 0 && la > 0) {
           const nh = norm(g.home, now), na = norm(g.away, now);
@@ -132,7 +115,77 @@ export function replay(games: BtGame[], prm: BtParams): BtRow[] {
         if (g.hst != null && g.ast != null) { lsot.w += 1; lsot.h += g.hst; lsot.a += g.ast; }
       }
     }
+  }
+  return { expected, addDay };
+}
+
+const byDate = (a: BtGame, b: BtGame) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+/** Market probabilities and the blended 1X2 and Over 2.5 chances for a match with expected goals eh, ea. */
+export function probabilities(g: BtGame, eh: number, ea: number, prm: BtParams) {
+  const grid = scoreGrid(eh, ea, prm.rho);
+  let H = 0, D = 0, A = 0, O = 0;
+  for (let a = 0; a < grid.length; a++) for (let b = 0; b < grid.length; b++) {
+    const v = grid[a][b];
+    if (a > b) H += v; else if (a === b) D += v; else A += v;
+    if (a + b > 2) O += v;
+  }
+  const market = g.oddH && g.oddD && g.oddA ? (fairProbs([g.oddH, g.oddD, g.oddA]) as [number, number, number]) : null;
+  const marketOver = g.oddOver && g.oddUnder ? fairProbs([g.oddOver, g.oddUnder])[0] : null;
+  const w = prm.blend;
+  const model: [number, number, number] = [H, D, A];
+  return {
+    model, over: O, market, marketOver,
+    p: market && w ? (model.map((v, n) => (1 - w) * v + w * market[n]) as [number, number, number]) : model,
+    pOver: marketOver !== null && w ? (1 - w) * O + w * marketOver : O,
+  };
+}
+
+/** Predictions for every played match that has enough earlier games, in date order. */
+export function replay(games: BtGame[], prm: BtParams): BtRow[] {
+  const played = games.filter((g) => g.hg !== null && g.ag !== null).sort(byDate);
+  const st = strengthState(prm);
+  const out: BtRow[] = [];
+  for (let i = 0; i < played.length; ) {
+    const day = played[i].date;
+    const now = Date.parse(day);
+    let j = i;
+    while (j < played.length && played[j].date === day) j++;
+    // 1. predict today's matches from earlier games only
+    for (let x = i; x < j; x++) {
+      const g = played[x];
+      const e = st.expected(g.home, g.away, now);
+      if (!e) continue;
+      const pr = probabilities(g, e.eh, e.ea, prm);
+      out.push({
+        game: g, lh: e.eh, la: e.ea, model: pr.model, over: pr.over, market: pr.market, marketOver: pr.marketOver, p: pr.p, pOver: pr.pOver,
+        outcome: g.hg! > g.ag! ? 0 : g.hg === g.ag ? 1 : 2,
+        over25: g.hg! + g.ag! > 2,
+      });
+    }
+    // 2. then add them to the history
+    st.addDay(played.slice(i, j), now);
     i = j;
+  }
+  return out;
+}
+
+/** Expected goals for upcoming matches, from every played match before each one's date (the live app's path). */
+export function expectedFor(history: BtGame[], upcoming: { home: string; away: string; date: string }[], prm: BtParams) {
+  const played = history.filter((g) => g.hg !== null && g.ag !== null).sort(byDate);
+  const st = strengthState(prm);
+  const order = upcoming.map((u, idx) => ({ ...u, idx })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const out: ({ eh: number; ea: number } | null)[] = new Array(upcoming.length).fill(null);
+  let i = 0;
+  for (const u of order) {
+    while (i < played.length && played[i].date < u.date) {
+      const day = played[i].date;
+      let j = i;
+      while (j < played.length && played[j].date === day) j++;
+      st.addDay(played.slice(i, j), Date.parse(day));
+      i = j;
+    }
+    out[u.idx] = st.expected(u.home, u.away, Date.parse(u.date));
   }
   return out;
 }

@@ -5,7 +5,7 @@ import type { Grid } from "../engine.ts";
 import { fractional, parseOdds } from "./odds";
 import { accaBacktest, replay, score, type BtParams, type BtRow } from "../backtest.ts";
 import {
-  DEFAULT_SETTINGS, NO_ADJ, accaSet, closingFor, closingSummary, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
+  DEFAULT_SETTINGS, MODEL_V2, NO_ADJ, accaSet, closingFor, closingSummary, fixtureKey, form, loadAdj, loadNews, loadParams, saveAdj, suggestCut, gradePick, legKey, loadPicks, pickKey, savePicks, isValue, legs, loadGames, loadLeagues, loadSettings, loadStatus, predict, result, saveSettings, tables,
   type Acca, type Adj, type Game, type News, type TunedParams, type TunedReport, type Pick, type PickLeg, type League, type Prediction, type Price, type Settings,
 } from "./data";
 
@@ -460,7 +460,7 @@ function Picks({ leagues }: { leagues: League[] }) {
 }
 
 const pp = (x: number) => `${(x * 100).toFixed(1)}%`;
-const toSettings = (s: Settings, p: TunedParams): Settings => ({ ...s, halfLifeDays: p.halfLifeDays ?? Infinity, priorGames: p.priorGames, minGames: p.minGames, rho: p.rho, blend: p.blend });
+const toSettings = (s: Settings, p: TunedParams): Settings => ({ ...s, halfLifeDays: p.halfLifeDays ?? Infinity, priorGames: p.priorGames, minGames: p.minGames, rho: p.rho, blend: p.blend, venue: p.venue ?? s.venue, sot: p.sot ?? s.sot });
 
 function Tuned({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
   const [r, setR] = useState<TunedReport | null | undefined>(undefined);
@@ -499,12 +499,12 @@ function AccaTrack({ games, leagues, s }: { games: Game[]; leagues: League[]; s:
     if (scope !== "all" || all || !leagues.length) return;
     Promise.all(leagues.map((l) => loadGames(l.code))).then(setAll, () => setAll([]));
   }, [scope, all, leagues]);
-  const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend };
+  const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend, venue: s.venue, sot: s.sot };
   const rows = useMemo<BtRow[] | null>(() => {
     if (scope === "one") return replay(games, prm);
     return all ? all.flatMap((g) => replay(g, prm)) : null;
   }, [scope, games, all, s]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb };
+  const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb, skip: s.skip };
   const res = useMemo(() => rows && (["value", "likely"] as const).map((mode) => [mode, accaBacktest(rows, { size, mode, rule, minOdds: s.accaMinOdds })] as const), [rows, size, s]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="card"><h2>Accas</h2>
@@ -532,9 +532,9 @@ function AccaTrack({ games, leagues, s }: { games: Game[]; leagues: League[]; s:
 
 function Track({ games, leagues, s, setS }: { games: Game[]; leagues: League[]; s: Settings; setS: (s: Settings) => void }) {
   const res = useMemo(() => {
-    const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend };
+    const prm: BtParams = { halfLifeDays: s.halfLifeDays, priorGames: s.priorGames, minGames: s.minGames, rho: s.rho, blend: s.blend, venue: s.venue, sot: s.sot };
     const rows = replay(games, prm);
-    const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb };
+    const rule = { minEdge: s.minEdge, maxEdge: s.maxEdge, minProb: s.minProb, skip: s.skip };
     const seasons = [...new Set(rows.map((r) => r.game.season))].sort().reverse();
     return { all: score(rows, rule), seasons: seasons.map((x) => [x, score(rows.filter((r) => r.game.season === x), rule)] as const) };
   }, [games, s]);
@@ -636,7 +636,11 @@ function Status({ s, setS, leagues }: { s: Settings; setS: (s: Settings) => void
         {field("priorGames", "Shrinkage (games)", 1, "Pulls teams with few games towards average. 0 = off.")}
         {field("minGames", "Minimum venue games", 1, "Fewer than this and no prediction is made.")}
         {field("rho", "Dixon-Coles rho", 0.01, "Low-score correction, about −0.1 to 0. 0 = off.")}
-        {field("blend", "Blend with bookmaker prices", 0.1, "0 = model only. 0.5 = halfway between the model and the bookmakers.")}
+        {field("blend", "Blend with bookmaker prices", 0.1, "0 = model only. 0.6 (the default) = 40% model, 60% bookmakers. In testing this picked better prices than the close more often.")}
+        {field("sot", "Weight on shots on target", 0.1, "0 = goals only. 0.7 (the default) leans on shots on target, a steadier sign of form than goals.")}
+        {field("venue", "Home and away games only", 0.1, "0 (the default) = rate teams on all their games, with home advantage. 1 = the original model: home games only for the home side.")}
+        <label className="tick small"><input type="checkbox" checked={(s.skip ?? []).includes("Home")} onChange={(e) => setS({ ...s, skip: e.target.checked ? ["Home"] : [] })} /> Leave home wins out of value picks (they lost to the closing price in every test)</label>
+        <button className="link small" onClick={() => setS({ ...s, ...MODEL_V2 })}>Reset model to the recommended settings</button>
         {field("kellyFraction", "Kelly fraction", 0.05, "0.25 = quarter Kelly.")}
         {field("minEdge", "Value from (EV)", 0.01, "Minimum edge to flag value. 0.05 = 5%.")}
         {field("maxEdge", "Value up to (EV)", 0.05, "Bigger edges are usually model error, so they aren't flagged. 0.3 = 30%.")}

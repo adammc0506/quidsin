@@ -20,12 +20,12 @@ async function leagues(env: Env) {
   return json(r.results);
 }
 
-/** Every match in one league (results and fixtures) as compact rows: [date, home, away, fthg, ftag, hthg, htag, hc, ac, hy, ay, hr, ar, oddH, oddD, oddA, over, under, season, closeH, closeD, closeA, closeOver, closeUnder]. */
+/** Every match in one league (results and fixtures) as compact rows: [date, home, away, fthg, ftag, hthg, htag, hc, ac, hy, ay, hr, ar, oddH, oddD, oddA, over, under, season, closeH, closeD, closeA, closeOver, closeUnder, hst, ast]. */
 async function matches(env: Env, league: string) {
   const r = await env.PREDICT.prepare(
     `SELECT m.date, h.name AS home, a.name AS away, m.fthg, m.ftag, m.hthg, m.htag, m.hc, m.ac, m.hy, m.ay, m.hr, m.ar,
             m.odd_h, m.odd_d, m.odd_a, m.odd_over25, m.odd_under25, m.season,
-            m.close_h, m.close_d, m.close_a, m.close_over25, m.close_under25
+            m.close_h, m.close_d, m.close_a, m.close_over25, m.close_under25, m.hst, m.ast
      FROM matches m JOIN teams h ON h.id = m.home_id JOIN teams a ON a.id = m.away_id
      WHERE m.league = ? ORDER BY m.date`,
   ).bind(league).raw();

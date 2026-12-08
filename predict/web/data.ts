@@ -1,5 +1,6 @@
 // Loads match data from the API and turns it into model output.
 import { countLines, DEFAULTS, ev, expectancy, fairOdds, fairProbs, kelly, markets, overround, scoreGrid, type Match, type Options } from "../engine.ts";
+import { expectedFor } from "../backtest.ts";
 
 export type Game = Match & {
   league: string; season: string; time?: string;
@@ -7,6 +8,7 @@ export type Game = Match & {
   hy: number | null; ay: number | null; hr: number | null; ar: number | null;
   oddH: number | null; oddD: number | null; oddA: number | null; oddOver: number | null; oddUnder: number | null;
   closeH: number | null; closeD: number | null; closeA: number | null; closeOver: number | null; closeUnder: number | null;
+  hst: number | null; ast: number | null; // shots on target
 };
 export type League = { code: string; country: string; name: string; matches: number; lastResult: string | null; fixtures: number };
 
@@ -22,7 +24,7 @@ export type TunedReport = {
   blended: { params: TunedParams; holdout: HoldoutSummary } | null;
   defaults: { params: TunedParams; holdout: HoldoutSummary };
 };
-export type TunedParams = { halfLifeDays: number | null; priorGames: number; minGames: number; rho: number; blend: number };
+export type TunedParams = { halfLifeDays: number | null; priorGames: number; minGames: number; rho: number; blend: number; venue?: number; sot?: number };
 export type HoldoutSummary = { matches: number; logLoss: number; accuracy: number; vsMarket: { matches: number; ours: number; market: number }; value: { bets: number; won: number; profit: number } };
 export type News = {
   absences: { date: string; team: string | null; apiPlayer: number; player: string; type: string; reason: string | null }[];
@@ -101,14 +103,28 @@ async function fetchGames(league: string): Promise<Game[]> {
     oddOver: r[16] as number | null, oddUnder: r[17] as number | null, season: r[18] as string,
     closeH: (r[19] ?? null) as number | null, closeD: (r[20] ?? null) as number | null, closeA: (r[21] ?? null) as number | null,
     closeOver: (r[22] ?? null) as number | null, closeUnder: (r[23] ?? null) as number | null,
+    hst: (r[24] ?? null) as number | null, ast: (r[25] ?? null) as number | null,
   }));
 }
 
 // ---------------- settings ----------------
 
-export type Settings = Options & { oddsFormat: "decimal" | "fractional"; rho: number; blend: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number; accaMinOdds: number; accaDays: number };
+export type Settings = Options & {
+  oddsFormat: "decimal" | "fractional"; rho: number; blend: number; kellyFraction: number; minEdge: number; maxEdge: number; minProb: number;
+  accaMinOdds: number; accaDays: number;
+  /** 1 = home side rated on home games only (the first model); 0 = all games with home advantage. */
+  venue: number;
+  /** Weight on shots on target (0 = goals only). */
+  sot: number;
+  /** Markets never flagged as value. */
+  skip: string[];
+  modelVersion: number;
+};
+/** Model settings from the December 2026 review: all games, 70% shots on target, 60% bookmaker blend, no home-win value picks.
+ * On the held-back seasons these beat the closing price 54% of the time (+1.2%), and 52% (+0.2%) on older seasons. */
+export const MODEL_V2 = { halfLifeDays: 180, priorGames: 2, minGames: 3, rho: -0.05, blend: 0.6, venue: 0, sot: 0.7, skip: ["Home"] };
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULTS, oddsFormat: "decimal", rho: 0, blend: 0, kellyFraction: 0.25,
+  ...DEFAULTS, ...MODEL_V2, oddsFormat: "decimal", kellyFraction: 0.25, modelVersion: 2,
   minEdge: 0.05, // flag value from 5% EV
   maxEdge: 0.3, // edges above 30% are almost always the model being wrong, not the bookmaker
   minProb: 0.2, // ignore long shots the model can't price well
@@ -116,10 +132,13 @@ export const DEFAULT_SETTINGS: Settings = {
   accaDays: 4, // accas use fixtures in the next few days
 };
 /** A price counts as value only inside a believable band. */
-export const isValue = (p: { p: number; ev: number | null }, s: Settings) => p.ev !== null && p.ev >= s.minEdge && p.ev <= s.maxEdge && p.p >= s.minProb;
+export const isValue = (p: { p: number; ev: number | null; label?: string }, s: Settings) =>
+  p.ev !== null && p.ev >= s.minEdge && p.ev <= s.maxEdge && p.p >= s.minProb && !(p.label && s.skip?.includes(p.label));
 export function loadSettings(): Settings {
   try {
-    const v = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("fp:settings") ?? "{}") };
+    const stored = JSON.parse(localStorage.getItem("fp:settings") ?? "{}");
+    // Settings saved before the model review get the new model settings; personal ones (odds format, staking, edges) stay.
+    const v = { ...DEFAULT_SETTINGS, ...stored, ...(stored.modelVersion === 2 ? {} : { ...MODEL_V2, modelVersion: 2 }) };
     if (v.halfLifeDays === null) v.halfLifeDays = Infinity; // JSON can't hold Infinity
     return v;
   } catch {
@@ -148,8 +167,14 @@ export type Prediction = NonNullable<ReturnType<typeof predict>>;
 /** Everything shown for one match, or null when there isn't enough history. */
 export function predict(history: Game[], home: string, away: string, date: string, s: Settings, odds?: { h?: number | null; d?: number | null; a?: number | null; over?: number | null; under?: number | null }, adj?: Adj) {
   const played = history.filter((g) => g.hg !== null);
-  const e0 = expectancy(played, home, away, date, s);
-  if (!e0) return null;
+  const eBase = expectancy(played, home, away, date, s);
+  if (!eBase) return null;
+  // The reviewed model (all games, shots on target) uses the same code as the back-test.
+  let e0 = eBase;
+  if ((s.venue ?? 1) < 1 || (s.sot ?? 0) > 0) {
+    const x = expectedFor(played, [{ home, away, date }], { ...s, blend: 0 })[0];
+    if (x) e0 = { ...eBase, lambdaHome: x.eh, lambdaAway: x.ea };
+  }
   const a = adj ?? NO_ADJ;
   const e = { ...e0, lambdaHome: e0.lambdaHome * (1 + a.ha / 100) * (1 + a.ad / 100), lambdaAway: e0.lambdaAway * (1 + a.aa / 100) * (1 + a.hd / 100) };
   const grid = scoreGrid(e.lambdaHome, e.lambdaAway, s.rho);

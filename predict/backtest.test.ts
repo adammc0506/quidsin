@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replay, score, type BtGame } from "./backtest";
+import { expectedFor, replay, score, type BtGame } from "./backtest";
 import { expectancy, type Match } from "./engine";
 
 // A small league with irregular dates, several games on the same day and different team strengths.
@@ -79,5 +79,35 @@ describe("acca back-test", () => {
   it("skips weeks without enough legs", () => {
     const r = accaBacktest([row("2026-12-05", "A", 0, [0.7, 0.2, 0.1], [1.5, 4, 6])], { size: 3, mode: "likely", rule: { minEdge: 0.05, maxEdge: 0.3, minProb: 0.2 }, minOdds: 1.2 });
     expect(r.total.accas).toBe(0);
+  });
+});
+
+describe("model v2 (all games, shots on target)", () => {
+  it("the live app's expected goals match the back-test exactly", () => {
+    const teams = ["A", "B", "C", "D", "E", "F"];
+    const games = [] as Parameters<typeof replay>[0];
+    let day = Date.parse("2024-08-01");
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let round = 0; round < 30; round++) {
+      const date = new Date(day).toISOString().slice(0, 10);
+      for (let i = 0; i < 3; i++) {
+        const h = teams[(round + i) % 6], a = teams[(round + i + 3) % 6];
+        games.push({ date, season: "2024-25", home: h, away: a, hg: Math.floor(rnd() * 4), ag: Math.floor(rnd() * 3), hst: Math.floor(rnd() * 8), ast: Math.floor(rnd() * 6),
+          oddH: null, oddD: null, oddA: null, oddOver: null, oddUnder: null });
+      }
+      day += 7 * 86400000;
+    }
+    const prm = { halfLifeDays: 180, priorGames: 2, minGames: 3, rho: -0.05, blend: 0, venue: 0, sot: 0.7 };
+    const rows = replay(games, prm);
+    expect(rows.length).toBeGreaterThan(20);
+    for (const r of rows.slice(-10)) {
+      const [x] = expectedFor(games.filter((g) => g.date < r.game.date), [{ home: r.game.home, away: r.game.away, date: r.game.date }], prm);
+      expect(x!.eh).toBeCloseTo(r.lh, 12);
+      expect(x!.ea).toBeCloseTo(r.la, 12);
+    }
+    // and it differs from the original model
+    const old = replay(games, { ...prm, venue: 1, sot: 0 });
+    expect(old.at(-1)!.lh).not.toBeCloseTo(rows.at(-1)!.lh, 6);
   });
 });
