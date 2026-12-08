@@ -6,7 +6,7 @@ import { appendFileSync } from "node:fs";
 import { replay, score, type BtGame, type BtParams, type BtRow } from "../backtest.ts";
 import { RULE } from "./tune.ts";
 
-type Variant = { name: string } & Partial<BtParams>;
+type Variant = { name: string; rule?: Partial<typeof RULE> } & Partial<BtParams>;
 const VARIANTS: Variant[] = process.argv[2]?.trim() ? JSON.parse(process.argv[2]) : [
   { name: "Current (home/away games only)" },
   { name: "All games + home advantage", venue: 0 },
@@ -47,16 +47,25 @@ for (const v of VARIANTS) {
   const t0 = Date.now();
   let best: { prm: BtParams; loss: number } | null = null;
   for (const halfLifeDays of HALF_LIVES) for (const priorGames of PRIORS) {
-    const prm: BtParams = { halfLifeDays, priorGames, minGames: 3, rho: -0.05, blend: 0, ...v };
+    const { name: _n, rule: _r, ...over } = v;
+    const prm: BtParams = { halfLifeDays, priorGames, minGames: 3, rho: -0.05, blend: 0, ...over };
     const loss = ll(run(prm).fit);
     if (!best || loss < best.loss) best = { prm, loss };
   }
   const r = run(best!.prm);
-  const s = score(r.test, RULE);
+  const rule = { ...RULE, ...(v.rule ?? {}) };
+  const s = score(r.test, rule);
   const ou = llOverMkt(r.test);
-  const byM = Object.entries(s.value.byMarket).map(([k, m]) => `${k} ${m.clvN ? pct(m.clv / m.clvN) : "-"}`).join(", ");
+  const byM = Object.entries(s.value.byMarket).map(([k, m]) => `${k} ${m.bets} bets ${(m.profit / m.bets * 100).toFixed(1)}% return, CLV ${m.clvN ? pct(m.clv / m.clvN) : "-"}`).join("; ");
   let posLeagues = 0;
-  for (const [, rows] of r.perLeague) { const t = score(rows.filter((x) => holdout.has(x.game.season)), RULE); if (t.value.clvN && t.value.clv > 0) posLeagues++; }
+  const overLeagues: string[] = [];
+  for (const [code, rows] of r.perLeague) {
+    const t = score(rows.filter((x) => holdout.has(x.game.season)), rule);
+    if (t.value.clvN && t.value.clv > 0) posLeagues++;
+    const o = t.value.byMarket["Over 2.5"];
+    if (o?.clvN) overLeagues.push(`${code} ${o.bets}:${pct(o.clv / o.clvN)}`);
+  }
+  console.log(`::notice title=${v.name} Over 2.5 by league::${overLeagues.join(", ")}`);
   const line = `| ${v.name} | hl ${best!.prm.halfLifeDays}, prior ${best!.prm.priorGames} | ${s.logLoss.toFixed(4)} | ${s.vsMarket.ours.toFixed(4)} v ${s.vsMarket.market.toFixed(4)} | ${ou.model.toFixed(4)} v ${ou.market.toFixed(4)} | ${s.value.bets} | ${s.value.profit.toFixed(1)} | ${s.value.clvN ? pct(s.value.clv / s.value.clvN) : "-"} | ${s.value.clvN ? pct(s.value.beatClose / s.value.clvN) : "-"} | ${byM} | ${posLeagues}/${byLeague.size} |`;
   out.push(line);
   console.log(`::notice title=${v.name}::LL ${s.logLoss.toFixed(4)} (market ${s.vsMarket.market.toFixed(4)}), O/U LL ${ou.model.toFixed(4)} v ${ou.market.toFixed(4)}, value ${s.value.bets} bets, profit ${s.value.profit.toFixed(1)}, CLV ${s.value.clvN ? pct(s.value.clv / s.value.clvN) : "-"}, beat close ${s.value.clvN ? pct(s.value.beatClose / s.value.clvN) : "-"}, ${byM}, leagues CLV>0 ${posLeagues}/${byLeague.size}, hl ${best!.prm.halfLifeDays} prior ${best!.prm.priorGames} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
