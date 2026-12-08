@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import type { BtGame } from "../backtest.ts";
 import { tune } from "./tune.ts";
 
-const sql = `SELECT m.league, m.date, m.season, h.name AS home, a.name AS away, m.fthg AS hg, m.ftag AS ag,
+const sql = `SELECT m.league, m.date, m.season, h.name AS home, a.name AS away, m.fthg AS hg, m.ftag AS ag, m.hst, m.ast,
   m.odd_h AS oddH, m.odd_d AS oddD, m.odd_a AS oddA, m.odd_over25 AS oddOver, m.odd_under25 AS oddUnder,
   m.close_h AS closeH, m.close_d AS closeD, m.close_a AS closeA, m.close_over25 AS closeOver, m.close_under25 AS closeUnder
   FROM matches m JOIN teams h ON h.id = m.home_id JOIN teams a ON a.id = m.away_id WHERE m.fthg IS NOT NULL`;
