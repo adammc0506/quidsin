@@ -28,6 +28,15 @@ describe("search basics", () => {
     }
   });
 
+  it("builds every sitemap page and lists every guide on the home page", () => {
+    const vite = read("vite.config.ts");
+    const home = read("index.html");
+    for (const u of urls.filter(Boolean)) expect(vite, u).toContain(`"${u}index.html"`);
+    const guides = [...vite.matchAll(/"([a-z0-9-]+)": resolve\(import\.meta\.dirname, "\1\/index\.html"\)/g)].map((m) => m[1]);
+    expect(guides.length).toBeGreaterThan(15);
+    for (const g of guides) expect(home, g).toContain(`href="/${g}/"`);
+  });
+
   it("has a noindex 404 page", () => {
     expect(read("404.html")).toContain('name="robots" content="noindex"');
     expect(read("wrangler.toml")).toMatch(/not_found_handling = "404-page"/);

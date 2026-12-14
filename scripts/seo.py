@@ -195,13 +195,20 @@ MORE_CSS = (".seo-more{max-width:520px;margin:0 auto;padding:32px 18px 48px;bord
             ".seo-more h3{font-size:1rem;margin:14px 0 2px}.seo-more p{margin:0 0 10px}"
             ".seo-more ol{list-style:decimal;margin:0 0 10px;padding-left:22px}.seo-more .crumb,.seo-more .tools{font-size:.9rem}.seo-more a{color:inherit;text-underline-offset:3px}")
 
+MORE_GUIDES = {"darts": [("darts-checkout-chart", "Darts checkout chart from 170")],
+ "sweepstake": [("grand-national-sweepstake", "Grand National sweepstake 2027"), ("six-nations-sweepstake", "Six Nations sweepstake 2027")],
+ "predictions": [("six-nations-sweepstake", "Six Nations prediction league")],
+ "signup": [("how-to-organise-five-a-side", "How to organise five-a-side")],
+ "pickers": [("how-to-organise-five-a-side", "How to organise five-a-side")]}
+
 def pre(t):
     """Crawlable explanation, steps, FAQs and links. Sits after #root so it stays when the app loads."""
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
     li = "".join(f"<li>{esc(s)}</li>" for s in steps)
     fq = "".join(f"<h3>{esc(q)}</h3><p>{esc(a)}</p>" for q, a in faqs)
     others = " · ".join(f'<a href="/{o[0]}/">{esc(o[1])}</a>' for o in TOOLS if o[0] != slug)
-    guide = f'<p><a href="/{GUIDE[slug][0]}/">{GUIDE[slug][1]}</a></p>' if slug in GUIDE else ""
+    guides = ([GUIDE[slug]] if slug in GUIDE else []) + MORE_GUIDES.get(slug, [])
+    guide = "".join(f'<p><a href="/{g}/">{t}</a></p>' for g, t in guides)
     return (f'<!-- seo-more:start --><style>{MORE_CSS}</style><section class="seo-more" aria-label="About {esc(name)}">'
             f'<p class="crumb"><a href="/">Tab &amp; Tally</a> › {esc(name)}</p><h2>{esc(h1)}</h2><p>{esc(intro)}</p>'
             f'<h2>How it works</h2><ol>{li}</ol><h2>Questions</h2>{fq}{guide}'

@@ -87,6 +87,8 @@ const trebles: Dart[] = Array.from({ length: 20 }, (_, i) => ({ label: `T${20 - 
 const doubles: Dart[] = [20, 16, 18, 12, 10, 8, 14, 19, 17, 15, 13, 11, 9, 7, 6, 5, 4, 3, 2, 1].map((d) => ({ label: `D${d}`, value: 2 * d, double: true }));
 const bull: Dart = { label: "Bull", value: 50, double: true };
 const setup = [...trebles, bull, ...singles];
+// Setting up a double with the second-last dart: a single is easier to hit than a treble of the same value (3, not T1).
+const setupSingleFirst = [...singles, ...trebles, bull];
 
 /** A checkout route for `rem` in up to `darts` darts, e.g. ["T20", "T20", "Bull"], or null. */
 export function checkoutRoute(rem: number, doubleOut: boolean, darts = 3): string[] | null {
@@ -98,7 +100,7 @@ export function checkoutRoute(rem: number, doubleOut: boolean, darts = 3): strin
   if (darts >= 2) {
     // Prefer leaving a favourite double; try the biggest set-up dart first.
     for (const d of finishers) {
-      const first = setup.find((s) => s.value === rem - d.value);
+      const first = setupSingleFirst.find((s) => s.value === rem - d.value);
       if (first) return [first.label, d.label];
     }
   }

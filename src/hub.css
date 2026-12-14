@@ -124,3 +124,10 @@ a.item:hover .open.league { background: #0a2a42; }
 .doc ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
 .doc a.cta { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; background: #14233a; color: #fff; text-decoration: none; font-weight: 640; }
 .doc a.cta:hover { background: #0c1627; }
+
+/* Tables in guides (the darts checkout chart). Scroll sideways on a narrow phone rather than squash. */
+.doc .table-wrap { overflow-x: auto; }
+.doc table { border-collapse: collapse; width: 100%; max-width: 420px; font-variant-numeric: tabular-nums; }
+.doc th, .doc td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+.doc thead th { font-size: 0.85rem; color: var(--muted); font-weight: 620; }
+.doc tbody th { font-family: var(--serif); font-weight: 400; font-variant-numeric: lining-nums tabular-nums; width: 5em; }

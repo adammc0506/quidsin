@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Writes the search landing pages (guides). Run `python3 scripts/guides.py` after editing GUIDES."""
-import html, json, pathlib, re
+import datetime, html, json, pathlib, re, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://tabandtally.co.uk"
 OG = SITE + "/og.png"
 e = lambda s: html.escape(s, quote=True)
+TODAY = datetime.date.today().isoformat()
+
+def checkouts(lo, hi):
+    """Darts checkout routes (double out) from the app's own logic, so the guide and the scorer always agree."""
+    js = ("import('./worker/darts.logic.ts').then(m=>{const o={};for(let r=%d;r>=%d;r--)o[r]=m.checkoutRoute(r,true);"
+          "console.log(JSON.stringify(o))})" % (hi, lo))
+    out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    routes = json.loads(out)
+    return [[str(r), " ".join(routes[str(r)]) if routes[str(r)] else "No three-dart finish"] for r in range(hi, lo - 1, -1)]
 
 # slug, tool slug, tool name, button, title, description, h1, intro, sections [(h2, [paragraphs or ("ul",[..]) or ("ol",[..])])], faqs, related guide slugs
 GUIDES = [
@@ -57,7 +66,7 @@ GUIDES = [
   ("Can I use it for the Grand National?","Yes. Add the horses one per line and the people who are playing."),
   ("Can people see the draw?","Yes, everyone with the code can see who has which item. Only the organiser can mark items out or as winners."),
   ("Is it free?","Yes, with no sign-up.")],
- ["pub-quiz-scorer","whip-round-for-a-gift"]),
+ ["grand-national-sweepstake","six-nations-sweepstake","pub-quiz-scorer"]),
 
 ("pub-quiz-scorer","quiz","Quiz night","Start a quiz",
  "Pub quiz scorer: live leaderboard, round by round | Tab & Tally",
@@ -197,7 +206,7 @@ GUIDES = [
   ("How many people can sign up?","Up to 300 people and 100 slots per sheet."),
   ("What happens when someone drops out of a full slot?","The first person on the reserve list moves up automatically."),
   ("How long is the sheet kept?","It is deleted after 30 days, or 3 months if you choose that when you make it.")],
- ["group-date-poll","random-team-generator"]),
+ ["how-to-organise-five-a-side","group-date-poll","random-team-generator"]),
 
 ("group-date-poll","finddate","Find a date","Find a date",
  "Group date poll: find a date that works for everyone, free | Tab & Tally",
@@ -265,7 +274,7 @@ GUIDES = [
   ("Can I change my prediction?","Yes, as many times as you like until kick-off."),
   ("How many people can play?","Up to 200 players and 400 fixtures in one league."),
   ("How long does it last?","Leagues are kept for 30 days, or 3 months, and the organiser can extend once. For a full season, start a new league each quarter or keep it for 3 months.")],
- ["sweepstake-generator","league-table-maker"]),
+ ["six-nations-sweepstake","sweepstake-generator","league-table-maker"]),
 
 ("knockout-bracket-generator","knockout","Knockout","Make a bracket",
  "Knockout bracket generator for pool, darts and FIFA: free | Tab & Tally",
@@ -304,14 +313,121 @@ GUIDES = [
   ("Can other people watch?","Yes. Share the code and they see the scores update live. Only the scorer's link can enter scores."),
   ("Does it do cricket or round the clock?","Not yet. It scores 301, 501 and 701."),
   ("Is it free?","Yes, with no sign-up.")],
- ["knockout-bracket-generator","card-game-score-keeper"])
+ ["darts-checkout-chart","knockout-bracket-generator"]),
+
+("darts-checkout-chart","darts","Darts","Score a match with checkouts",
+ "Darts checkout chart: every finish from 170 to 2, double out | Tab & Tally",
+ "Free darts checkout chart for every score from 170 down to 2. Three-dart and two-dart finishes, the bogey numbers you can't check out, and why players aim for D16.",
+ "Darts checkout chart from 170 down",
+ "Every finish from 170 to 2 when you have to end on a double, with the route to aim for. These are the same routes our free <a href=\"/darts/\">darts scorer</a> shows during a match, so you never have to work them out under pressure.",
+ [("How to read the chart",
+   ["T means treble, D means double and Bull is the inner bull (50). Plain numbers are singles, and 25 is the outer bull. Throw the darts in the order shown. If the first dart misses, the scorer works out a new route from what is left."]),
+  ("The bogey numbers",
+   ["Seven scores of 170 or less can't be finished in three darts on a double: 169, 168, 166, 165, 163, 162 and 159. If you're on one, score enough to leave a finish for your next visit. 170, the big fish, is the highest checkout there is: T20, T20, Bull."]),
+  ("Finishes from 170 to 131",
+   [("table",["Score","Route"],checkouts(131,170))]),
+  ("Finishes from 130 to 91",
+   [("table",["Score","Route"],checkouts(91,130))]),
+  ("Finishes from 90 to 41",
+   [("table",["Score","Route"],checkouts(41,90))]),
+  ("Finishes from 40 to 2",
+   [("table",["Score","Route"],checkouts(2,40))]),
+  ("Why players love D16 and D20",
+   ["D20 is the default because the treble 20 is where you score most of your points. D16 is the other favourite because it splits cleanly when you miss: hit a single 16 and you're left on 16 (D8), then 8 (D4), then 4 (D2). D18 and D12 are good leaves too. The chart prefers routes that leave one of these."]),
+  ("Straight out",
+   ["Playing straight out (no double needed)? Then any score up to 180 can be finished, apart from the few that three darts can't make at all, such as 179 and 178. The <a href=\"/darts/\">scorer</a> handles both double out and straight out."])],
+ [("What is the highest checkout in darts?","170, with treble 20, treble 20 and the bull. It's called the big fish."),
+  ("Which scores can't be checked out?","On a double finish, 169, 168, 166, 165, 163, 162 and 159 can't be finished with three darts. Every other score from 170 down to 2 can."),
+  ("Why is it called a bogey number?","Because you can't finish from it, so it wastes a visit. Good players avoid leaving one."),
+  ("Does the darts scorer show these routes?","Yes. When a player is on a finish, the free <a href=\"/darts/\">darts scorer</a> shows the route to aim for, the same as this chart."),
+  ("Is the chart free to use?","Yes. Print it, screenshot it or keep it open on your phone at the oche.")],
+ ["darts-scorer","knockout-bracket-generator"]),
+
+("grand-national-sweepstake","sweepstake","Sweepstake","Start a Grand National sweepstake",
+ "Grand National sweepstake 2027: how to run one, free draw | Tab & Tally",
+ "Run a Grand National sweepstake for 10 April 2027. A fair free draw for up to 34 horses, what to do about non-runners, splitting the prize, and the office sweepstake rules.",
+ "Grand National sweepstake for 2027",
+ "The Grand National is on Saturday 10 April 2027 at Aintree, with the off at 4pm. It's the UK's biggest office sweepstake. This guide covers when to draw, how to deal the horses fairly, and what to agree before anyone pays.",
+ [("When to do the draw",
+   ["The festival runs from Thursday 8 to Saturday 10 April 2027. Wait until the final runners are declared, a day or two before the race, so you're drawing real horses. Collect names and stakes earlier in the week, then do the draw once the list is out.",
+    "Add the horses one per line and the people taking part. The draw is shuffled and dealt in one go, and everyone with the code can see who has which horse."]),
+  ("Matching people to horses",
+   ["The race has up to 34 runners. How you split them depends on how many people are in:",
+    ("ul",["34 people: one horse each.","17 people: two horses each.","Fewer people, such as 10: everyone gets three or four. The page tells you that some people get one more, so you can decide if that's fair.","More than 34 people: run two sweepstakes, or sell the horses at a fixed price each so some people buy two."])]),
+  ("Non-runners",
+   ["Horses are sometimes withdrawn after the draw. Agree the rule before anyone pays. Common choices are to refund that person, or to give them a horse nobody drew. Write it in the group chat with the link, so there's no argument at 3:59pm."]),
+  ("Splitting the prize",
+   ["Decide before the off. A simple split is most of the pot to the winner's owner, with smaller prizes for second and third. Some groups add a small prize for the last horse to finish, because so many don't. Tab & Tally only tracks the draw. To see who has paid in, use a <a href=\"/whipround/\">whip-round</a>.",
+    "On the day, the organiser taps a horse once to mark it out and again to mark the winner, so everyone can follow along."]),
+  ("Is an office sweepstake legal?",
+   ["In Great Britain, the <a href=\"https://www.gamblingcommission.gov.uk/public-and-players/guide/page/types-of-lottery-you-can-run-without-a-licence\" rel=\"noopener\">Gambling Commission</a> says a work lottery, such as an office Grand National sweepstake, can run without a licence. Only colleagues at the same workplace can take part, and nobody can make a profit: the money goes on prizes or a good cause. Residents of the same building can run one on the same basis. Check its guide if your group is spread across sites or working from home."])],
+ [("When is the 2027 Grand National?","Saturday 10 April 2027 at Aintree, with the off at 4pm."),
+  ("How many horses run in the Grand National?","Up to 34."),
+  ("What if my horse doesn't run?","Agree this before the draw. Most groups give a refund or swap in a horse nobody drew."),
+  ("Can I redo the draw?","No. It happens once so nobody can accuse the organiser of fiddling it. Check the names before you press the button."),
+  ("Does Tab & Tally hold the money?","No. It only does the draw and shows who has which horse. You collect and pay out yourselves."),
+  ("Is it free?","Yes, with no sign-up.")],
+ ["sweepstake-generator","whip-round-for-a-gift"]),
+
+("six-nations-sweepstake","sweepstake","Sweepstake","Start a Six Nations sweepstake",
+ "Six Nations 2027 sweepstake and prediction league ideas | Tab & Tally",
+ "Six Nations 2027 runs from 5 February to 13 March. How to run a sweepstake with only six teams, a wooden spoon draw, and a free prediction league for all 15 matches.",
+ "Six Nations sweepstake and prediction league for 2027",
+ "The 2027 Six Nations starts with Ireland v England on Friday 5 February and finishes on Saturday 13 March, with Ireland v France the last match. Six teams make a sweepstake awkward for a big group, so here are a few ways to make it work, plus a prediction league for the whole tournament.",
+ [("A sweepstake with six teams",
+   [("ul",["Six people: one team each. Simple, and over by the middle of March.","Twelve people: run two draws, one for the champions and one for the wooden spoon (last place). Everyone has something to cheer, even a heavy defeat.","Three people: two teams each.","Big groups: use a <a href=\"/predictions/\">prediction league</a> instead, so everyone plays every match."])]),
+  ("A prediction league for all 15 matches",
+   ["There are 15 matches over five rounds. Add them as your own fixtures, with kick-off times, so predictions lock at the right moment. Everyone picks a score for each match, and the table works itself out.",
+    "Exact scores are rare in rugby, so the right result matters most. You set the points when you make the league, for example 2 for an exact score and 1 for the right result."]),
+  ("How the real table works",
+   ["Four points for a win and two for a draw. A team gets a bonus point for scoring four or more tries, and another for losing by seven points or fewer. A team that wins all five matches, a Grand Slam, gets three extra points so it always finishes top."]),
+  ("Dates for 2027",
+   [("ul",["Round 1: Friday 5 to Saturday 6 February, opening with Ireland v England.","Round 2: 13 to 14 February.","Round 3: 20 to 21 February.","Round 4: Friday 5 to Saturday 6 March.","Round 5: Saturday 13 March, ending with Ireland v France."]),
+    "Check kick-off times on the official site before you add them, as broadcasters sometimes move them."])],
+ [("When does the 2027 Six Nations start?","Friday 5 February 2027, with Ireland v England. It ends on Saturday 13 March."),
+  ("What is the wooden spoon?","The nickname for finishing last in the Six Nations."),
+  ("How many matches are there?","15: every team plays the other five once."),
+  ("Can I run a sweepstake and a prediction league together?","Yes. They're separate tools, and both are free with no sign-up."),
+  ("Is it betting?","No. Predictions are points only. If your sweepstake has stakes, you collect and pay them yourselves.")],
+ ["prediction-league","sweepstake-generator"]),
+
+("how-to-organise-five-a-side","signup","Sign-up sheet","Make a five-a-side sign-up",
+ "How to organise five-a-side: sign-ups, reserves and paying for the pitch | Tab & Tally",
+ "How to organise a weekly five-a-side game without chasing people. One sign-up link with 10 places and a reserve list, splitting the pitch fee, fair teams, and a season-long league.",
+ "How to organise five-a-side every week",
+ "Running a weekly game is mostly admin: who's in, who's dropped out, who's paid, and who's on which team. Here's a routine that takes a few minutes a week, using free tools that need no app or accounts.",
+ [("1. Book the pitch and set the price",
+   ["Book a regular slot and work out the cost per person. For example, a £60 pitch split between 10 players is £6 each. Put the price and the time in the sign-up so nobody has to ask."]),
+  ("2. Share one sign-up link",
+   ["Make a <a href=\"/signup/\">sign-up sheet</a> with one slot for the game and 10 places (12 for six-a-side, 14 for seven-a-side). Post the link in the group chat on the same day each week.",
+    "When the 10 places fill, extra names go on a reserve list in the order they joined. If someone drops out, the first reserve moves up automatically, so you don't have to work out who's next."]),
+  ("3. Let people drop out themselves",
+   ["Each person's phone remembers them, so they can take their own name off. Ask people to do that rather than message you, and the list stays right without you touching it.",
+    "To plan a month at once, make one sheet with a slot for each week."]),
+  ("4. Keep track of who's paid",
+   ["Switch on payment tracking and tick people off as they pay you, on the night or by bank transfer. Only you see the ticks. Tab & Tally never handles the money; it's a record so you know who still owes."]),
+  ("5. Pick fair teams",
+   ["On the night, put the names into <a href=\"/pickers/\">Pickers</a> and split them into two teams at random. It settles the 'same teams again' argument, and you can reshuffle in one tap. Bring two sets of bibs."]),
+  ("Make it a season",
+   ["With the same group every week, keep a running <a href=\"/league/\">league table</a>, or run a <a href=\"/knockout/\">knockout</a> on a tournament night. A <a href=\"/predictions/\">prediction league</a> on the Premier League keeps the group chat going between games."])],
+ [("How many players do I need for five-a-side?","10, five on each side, including keepers. Most groups add a reserve list of two or three for dropouts."),
+  ("Do players need an app or an account?","No. They open the link in their phone's browser and type their name."),
+  ("What happens when someone drops out?","The first person on the reserve list moves into their place automatically."),
+  ("Can I track who has paid?","Yes. Switch on payment tracking and tick names off. It's a record only and only you see it."),
+  ("Is it free?","Yes. All the tools are free, with no sign-up.")],
+ ["sign-up-sheet-maker","random-team-generator"])
 ]
 TITLES = {g[0]: g[6] for g in GUIDES}
 
 def render_body(blocks):
     out = []
     for b in blocks:
-        if isinstance(b, tuple):
+        if isinstance(b, tuple) and b[0] == "table":
+            _, head, rows = b
+            th = "".join(f"<th scope=\"col\">{h}</th>" for h in head)
+            trs = "".join("<tr>" + "".join((f"<th scope=\"row\">{c}</th>" if i == 0 else f"<td>{c}</td>") for i, c in enumerate(r)) + "</tr>" for r in rows)
+            out.append(f'<div class="table-wrap"><table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>')
+        elif isinstance(b, tuple):
             tag, items = b
             out.append(f"<{tag}>" + "".join(f"<li>{i}</li>" for i in items) + f"</{tag}>")
         else:
@@ -326,7 +442,7 @@ for slug, tool, tname, btn, title, desc, h1, intro, secs, faqs, rel in GUIDES:
     ld = [
         {"@context": "https://schema.org", "@type": "Article", "headline": h1, "description": desc, "inLanguage": "en-GB", "url": url,
          "image": img, "author": {"@type": "Organization", "name": "Tab & Tally"}, "publisher": {"@type": "Organization", "name": "Tab & Tally", "url": SITE + "/"},
-         "mainEntityOfPage": url, "dateModified": "2026-11-22", "datePublished": "2026-11-22"},
+         "mainEntityOfPage": url, "dateModified": "@@MOD@@", "datePublished": "@@PUB@@"},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in faqs]},
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Tab & Tally", "item": SITE + "/"},
@@ -403,7 +519,13 @@ for slug, tool, tname, btn, title, desc, h1, intro, secs, faqs, rel in GUIDES:
 '''
     d = ROOT / slug
     d.mkdir(exist_ok=True)
-    (d / "index.html").write_text(page)
+    f = d / "index.html"
+    old = f.read_text() if f.exists() else ""
+    pub = (re.search(r'"datePublished":"([^"]+)"', old) or [None, TODAY])[1]
+    mod = (re.search(r'"dateModified":"([^"]+)"', old) or [None, TODAY])[1]
+    norm = lambda t: re.sub(r'"date(Published|Modified)":"[^"]*"', "", t)
+    if norm(old) != norm(page): mod = TODAY
+    f.write_text(page.replace("@@PUB@@", pub).replace("@@MOD@@", mod))
 
 # vite inputs
 v = (ROOT / "vite.config.ts").read_text()
@@ -414,8 +536,9 @@ v = v.replace('        about: resolve(import.meta.dirname, "about/index.html"),'
 
 # sitemap
 m = (ROOT / "public/sitemap.xml").read_text()
+known = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", m))
 m = re.sub(r"  <!-- guides:start -->.*?<!-- guides:end -->\n", "", m, flags=re.S)
-m = m.replace("</urlset>", "  <!-- guides:start -->\n" + "".join(f"  <url><loc>{SITE}/{g[0]}/</loc><lastmod>2026-11-22</lastmod></url>\n" for g in GUIDES) + "  <!-- guides:end -->\n</urlset>")
+m = m.replace("</urlset>", "  <!-- guides:start -->\n" + "".join(f"  <url><loc>{SITE}/{g[0]}/</loc><lastmod>{known.get(f'{SITE}/{g[0]}/', TODAY)}</lastmod></url>\n" for g in GUIDES) + "  <!-- guides:end -->\n</urlset>")
 (ROOT / "public/sitemap.xml").write_text(m)
 
 # llms.txt
@@ -423,4 +546,12 @@ l = (ROOT / "public/llms.txt").read_text()
 l = re.sub(r"\n## Guides\n.*?(?=\n## About)", "", l, flags=re.S)
 l = l.replace("\n## About", "\n## Guides\n\n" + "".join(f"- [{g[6]}]({SITE}/{g[0]}/): {g[5]}\n" for g in GUIDES) + "\n## About", 1)
 (ROOT / "public/llms.txt").write_text(l)
+# home page: a list of every guide, so each one is a click from the front page
+h = (ROOT / "index.html").read_text()
+h = re.sub(r"\n        <!-- guides-home:start -->.*?<!-- guides-home:end -->", "", h, flags=re.S)
+items = "".join(f'\n            <li><a href="/{g[0]}/">{e(g[6])}</a></li>' for g in GUIDES)
+block = ('\n        <!-- guides-home:start -->\n        <section class="guides" aria-labelledby="guides-h">\n          <h2 id="guides-h">Guides and how-tos</h2>\n          <ul>'
+         + items + '\n          </ul>\n        </section>\n        <!-- guides-home:end -->')
+h = h.replace('\n        <footer class="total">', block + '\n\n        <footer class="total">', 1)
+(ROOT / "index.html").write_text(h)
 print(len(GUIDES), "guides written")

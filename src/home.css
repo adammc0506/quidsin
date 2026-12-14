@@ -112,6 +112,10 @@ body.home .open.darts { background: #17402e; }
 body.home .mine { margin-top: 28px; padding: 20px 20px 8px; border: 0; background: #fff; border-radius: 20px; box-shadow: 0 1px 2px rgba(42, 30, 23, 0.06), 0 14px 28px -12px rgba(42, 30, 23, 0.18); max-width: 640px; }
 body.home .mine li + li { border-top: 1px solid var(--edge); }
 body.home .mine .tool.keeper { color: #125038; }
+body.home .guides { margin-top: 28px; max-width: 640px; }
+body.home .guides h2 { font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 1.2rem; margin-bottom: 8px; }
+body.home .guides ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 18px; font-size: 0.95rem; }
+body.home .guides a { color: inherit; text-decoration: underline; text-decoration-color: var(--amber, #e8a317); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 body.home .total { border: 0; margin-top: 32px; padding: 0; max-width: 640px; }
 body.home .sum { padding: 12px 18px; background: var(--tint); border: 1.5px solid var(--edge); border-radius: 16px; }
 body.home .fine { color: var(--soft); }

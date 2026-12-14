@@ -22,6 +22,10 @@ describe("darts rules", () => {
   it("finds checkout routes that add up and end on a double", () => {
     expect(checkoutRoute(170, true)).toEqual(["T20", "T20", "Bull"]);
     expect(checkoutRoute(40, true)).toEqual(["D20"]);
+    // A single sets up the double rather than a treble of the same value.
+    expect(checkoutRoute(35, true)).toEqual(["3", "D16"]);
+    expect(checkoutRoute(52, true)).toEqual(["12", "D20"]);
+    expect(checkoutRoute(100, true)).toEqual(["T20", "D20"]);
     expect(checkoutRoute(169, true)).toBeNull();
     for (let r = 2; r <= 170; r++) {
       const route = checkoutRoute(r, true);

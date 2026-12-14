@@ -44,6 +44,10 @@ export default defineConfig({
         "prediction-league": resolve(import.meta.dirname, "prediction-league/index.html"),
         "knockout-bracket-generator": resolve(import.meta.dirname, "knockout-bracket-generator/index.html"),
         "darts-scorer": resolve(import.meta.dirname, "darts-scorer/index.html"),
+        "darts-checkout-chart": resolve(import.meta.dirname, "darts-checkout-chart/index.html"),
+        "grand-national-sweepstake": resolve(import.meta.dirname, "grand-national-sweepstake/index.html"),
+        "six-nations-sweepstake": resolve(import.meta.dirname, "six-nations-sweepstake/index.html"),
+        "how-to-organise-five-a-side": resolve(import.meta.dirname, "how-to-organise-five-a-side/index.html"),
         // guides:end
         contact: resolve(import.meta.dirname, "contact/index.html"),
         notfound: resolve(import.meta.dirname, "404.html"),
