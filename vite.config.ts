@@ -46,6 +46,7 @@ export default defineConfig({
         "darts-scorer": resolve(import.meta.dirname, "darts-scorer/index.html"),
         // guides:end
         contact: resolve(import.meta.dirname, "contact/index.html"),
+        notfound: resolve(import.meta.dirname, "404.html"),
       },
     },
   },

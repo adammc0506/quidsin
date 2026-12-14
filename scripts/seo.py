@@ -190,14 +190,24 @@ GUIDE = {"santa":("secret-santa-generator","Secret Santa generator guide"),"swee
  "predictions":("prediction-league","Prediction league guide"),"knockout":("knockout-bracket-generator","Knockout bracket guide"),
  "darts":("darts-scorer","Darts scorer guide")}
 
+MORE_CSS = (".seo-more{max-width:520px;margin:0 auto;padding:32px 18px 48px;border-top:1px solid rgba(0,0,0,.12);font:inherit;line-height:1.55;color:inherit}"
+            ".seo-more h2{font-family:\"Young Serif\",Georgia,serif;font-weight:400;font-size:1.35rem;line-height:1.2;margin:18px 0 8px}"
+            ".seo-more h3{font-size:1rem;margin:14px 0 2px}.seo-more p{margin:0 0 10px}"
+            ".seo-more ol{list-style:decimal;margin:0 0 10px;padding-left:22px}.seo-more .crumb,.seo-more .tools{font-size:.9rem}.seo-more a{color:inherit;text-underline-offset:3px}")
+
 def pre(t):
+    """Crawlable explanation, steps, FAQs and links. Sits after #root so it stays when the app loads."""
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
     li = "".join(f"<li>{esc(s)}</li>" for s in steps)
     fq = "".join(f"<h3>{esc(q)}</h3><p>{esc(a)}</p>" for q, a in faqs)
-    return (f'<!-- seo-pre:start --><div class="seo-pre" style="max-width:640px;margin:0 auto;padding:24px 18px;font-family:system-ui,sans-serif;line-height:1.5">'
-            f'<p><a href="/">Tab &amp; Tally</a> › {esc(name)}</p><h1>{esc(h1)}</h1><p>{esc(intro)}</p>'
-            f'<h2>How it works</h2><ol>{li}</ol><h2>Questions</h2>{fq}' +
-            (f'<p><a href="/{GUIDE[slug][0]}/">{GUIDE[slug][1]}</a></p>' if slug in GUIDE else "")+f'<p><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/contact/">Contact</a></p></div><!-- seo-pre:end -->')
+    others = " · ".join(f'<a href="/{o[0]}/">{esc(o[1])}</a>' for o in TOOLS if o[0] != slug)
+    guide = f'<p><a href="/{GUIDE[slug][0]}/">{GUIDE[slug][1]}</a></p>' if slug in GUIDE else ""
+    return (f'<!-- seo-more:start --><style>{MORE_CSS}</style><section class="seo-more" aria-label="About {esc(name)}">'
+            f'<p class="crumb"><a href="/">Tab &amp; Tally</a> › {esc(name)}</p><h2>{esc(h1)}</h2><p>{esc(intro)}</p>'
+            f'<h2>How it works</h2><ol>{li}</ol><h2>Questions</h2>{fq}{guide}'
+            f'<h2>More free tools</h2><p class="tools">{others}</p>'
+            f'<p class="crumb"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/contact/">Contact</a></p>'
+            '</section><!-- seo-more:end -->')
 
 def jsonld_tool(t):
     slug, name, title, desc, h1, intro, steps, faqs, cat = t
@@ -220,7 +230,8 @@ for t in TOOLS:
     s = p.read_text()
     s = set_head(s, head_block(f"{SITE}/{slug}/", title, desc, jsonld_tool(t), og=f"{SITE}/og/{slug}.png"), title, desc)
     s = re.sub(r"<!-- seo-pre:start -->.*?<!-- seo-pre:end -->", "", s, flags=re.S)
-    s = re.sub(r'<div id="root">\s*</div>', lambda m: '<div id="root">' + pre(t) + "</div>", s, count=1)
+    s = re.sub(r"\n?[ \t]*<!-- seo-more:start -->.*?<!-- seo-more:end -->", "", s, flags=re.S)
+    s = re.sub(r'(<div id="root">\s*</div>)', lambda m: m.group(1) + "\n    " + pre(t), s, count=1)
     p.write_text(s)
 
 for slug, title in PAGES:
@@ -237,8 +248,12 @@ htitle = "Tab & Tally: free tools for groups, no sign-up"
 hdesc = "Free tools for groups: split bills, Secret Santa, whip-rounds, sign-up sheets, date polls, gift lists, scoreboards, sweepstakes, prediction leagues, knockout brackets, darts scoring, quiz scoring and league tables. One shareable code, no sign-up."
 items = [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/{t[0]}/", "name": t[1]} for i, t in enumerate(TOOLS)]
 site = {"@context": "https://schema.org", "@graph": [
-    {"@type": "WebSite", "name": "Tab & Tally", "url": SITE + "/", "inLanguage": "en-GB", "description": hdesc},
-    {"@type": "Organization", "name": "Tab & Tally", "url": SITE + "/", "logo": SITE + "/tabandtally.svg", "email": "hello@tabandtally.co.uk"},
+    {"@type": "WebSite", "@id": SITE + "/#website", "name": "Tab & Tally", "alternateName": ["Tab and Tally", "tabandtally.co.uk"],
+     "url": SITE + "/", "inLanguage": "en-GB", "description": hdesc, "publisher": {"@id": SITE + "/#org"}},
+    {"@type": "Organization", "@id": SITE + "/#org", "name": "Tab & Tally", "alternateName": "Tab and Tally", "url": SITE + "/",
+     "logo": SITE + "/logo.png", "image": SITE + "/og.png", "email": "hello@tabandtally.co.uk", "areaServed": "GB",
+     "description": "Free web tools for groups in the UK, run by Line Rate IT. Not connected with the Tab Tally bill-splitting app.",
+     "parentOrganization": {"@type": "Organization", "name": "Line Rate IT"}},
     {"@type": "ItemList", "name": "Tab & Tally tools", "itemListElement": items}]}
 s = set_head(s, head_block(SITE + "/", htitle, hdesc, ld(site)), htitle, hdesc)
 hub.write_text(s)

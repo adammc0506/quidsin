@@ -16,6 +16,8 @@ jobs:
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history, so the sitemap dates come from each page's last commit
 
       - uses: actions/setup-node@v5
         with:
@@ -62,6 +64,7 @@ jobs:
           VITE_API_URL: /
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
         run: |
+          python3 scripts/sitemap.py
           npm run build
           if ! npx wrangler deploy > deploy.log 2>&1; then
             echo "::error title=Deploy failed::$(tail -c 1500 deploy.log | tr '\n' ' ')"; exit 1
@@ -109,6 +112,21 @@ jobs:
           else
             echo "::warning title=Custom domain not attached::$(sed 's/\x1b\[[0-9;]*m//g' domain.log | tail -c 1500 | tr '\n' ' ')"
           fi
+
+      - name: Tell search engines about changes (IndexNow)
+        if: steps.domain.outputs.ok == 'true'
+        run: |
+          # IndexNow reaches Bing (which ChatGPT search and Copilot use), Yandex, Seznam and Naver. Never fails the build.
+          # The key is public by design: it is served at /39a395cb01f85af6326ec06b420b8ca8.txt to prove we own the site.
+          sleep 10
+          # Only pages whose sitemap date is today (set from git by scripts/sitemap.py), so unchanged pages aren't resent.
+          today=$(date -u +%F)
+          urls=$(grep -oE "<loc>[^<]+</loc><lastmod>$today</lastmod>" public/sitemap.xml | sed -E 's#<loc>([^<]+)</loc>.*#\1#' | jq -R . | jq -s -c .)
+          if [ "$(echo "$urls" | jq length)" = "0" ]; then echo "::notice title=IndexNow::No pages changed today"; exit 0; fi
+          body=$(jq -n -c --argjson u "$urls" '{host:"tabandtally.co.uk",key:"39a395cb01f85af6326ec06b420b8ca8",keyLocation:"https://tabandtally.co.uk/39a395cb01f85af6326ec06b420b8ca8.txt",urlList:$u}')
+          code=$(curl -s -o idx.log -w "%{http_code}" -X POST https://api.indexnow.org/indexnow -H "Content-Type: application/json; charset=utf-8" -d "$body" || true)
+          if [ "$code" = "200" ] || [ "$code" = "202" ]; then echo "::notice title=IndexNow::Sent $(echo "$urls" | jq length) pages ($code)"
+          else echo "::warning title=IndexNow::Answered $code: $(head -c 300 idx.log)"; fi
 
       - name: Deploy Football Predict (private, behind Cloudflare Access)
         if: env.CLOUDFLARE_API_TOKEN != '' && steps.deploy.outcome == 'success'

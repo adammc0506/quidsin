@@ -1,6 +1,6 @@
 # Tab & Tally
 
-> Free tools for groups at tabandtally.co.uk: split bills, Secret Santa, whip-rounds, scoreboards, killer pool, sweepstakes, quiz scoring and league tables. Each tool uses one shareable code, needs no sign-up, never holds or moves money, and is paid for by adverts. Groups are deleted automatically after 30 days, or 3 months if the organiser chooses.
+> Free tools for groups at tabandtally.co.uk: split bills, Secret Santa, whip-rounds, scoreboards, killer pool, sweepstakes, quiz scoring and league tables. Each tool uses one shareable code, needs no sign-up, never holds or moves money, and is paid for by adverts. It is a UK website run by Line Rate IT, not an app to install, and is not connected with other apps named "Tab Tally". Groups are deleted automatically after 30 days, or 3 months if the organiser chooses.
 
 ## Tools
 
